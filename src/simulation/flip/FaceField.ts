@@ -1,15 +1,20 @@
 /** 单个交错速度分量的格面布局。索引沿 x 最快增长；位置输入为相对网格原点的格宽单位。 */
 export class FaceField {
+  readonly axis: number
+  readonly nx: number
+  readonly ny: number
+  readonly nz: number
+  readonly data: Float64Array
   readonly old: Float64Array
   readonly valid: Uint8Array
   private readonly next: Uint8Array
-  constructor(
-    readonly axis: number,
-    readonly nx: number,
-    readonly ny: number,
-    readonly nz: number,
-    readonly data: Float64Array
-  ) {
+
+  constructor(axis: number, nx: number, ny: number, nz: number, data: Float64Array) {
+    this.axis = axis
+    this.nx = nx
+    this.ny = ny
+    this.nz = nz
+    this.data = data
     this.old = new Float64Array(data.length)
     this.valid = new Uint8Array(data.length)
     this.next = new Uint8Array(data.length)

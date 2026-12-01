@@ -167,13 +167,16 @@ function snapshot(value: unknown): {
  * scope 退出不 dispose RenderTarget，也不回滚已写入的像素。
  */
 export class WebGL1SurfaceScope {
+  private readonly gl: WebGLRenderingContext
+  private readonly state: WebGL1State
+  private readonly hooks: WebGL1SurfaceScopeHooks
   private readonly stack: ActiveScope[] = []
 
-  constructor(
-    private readonly gl: WebGLRenderingContext,
-    private readonly state: WebGL1State,
-    private readonly hooks: WebGL1SurfaceScopeHooks
-  ) {}
+  constructor(gl: WebGLRenderingContext, state: WebGL1State, hooks: WebGL1SurfaceScopeHooks) {
+    this.gl = gl
+    this.state = state
+    this.hooks = hooks
+  }
 
   /** Backend 用它禁止活动 scope 中修改 drawing buffer 或执行破坏性设备清理。 */
   get active(): boolean {

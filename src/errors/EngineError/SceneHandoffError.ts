@@ -18,14 +18,14 @@ export type SceneHandoffRejection =
  * 已经提交新场景之后的旧场景清理错误，必须通过独立诊断状态报告。
  */
 export class SceneHandoffError extends EngineError {
-  constructor(
-    public readonly reason: SceneHandoffRejection,
-    details: Readonly<Record<string, unknown>> = {}
-  ) {
+  public readonly reason: SceneHandoffRejection
+
+  constructor(reason: SceneHandoffRejection, details: Readonly<Record<string, unknown>> = {}) {
     super(`Scene handoff rejected: ${reason}`, 'SCENE_HANDOFF_REJECTED', {
       context: Object.freeze({ ...details, reason }),
       recoverable: reason !== 'slot-disposed'
     })
+    this.reason = reason
     this.name = 'SceneHandoffError'
   }
 }

@@ -42,6 +42,7 @@ const IDENTITY: Mat4Tuple = Object.freeze([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0
  * 每帧共享同一个 context，生产失败中止后续消费者。
  */
 export class DeferredLightingPass implements RenderPass {
+  private readonly lighting: DeferredLightingShader
   public readonly name: string = 'DeferredLightingPass'
   private producer: GBufferPass | null
   private readonly material: Material
@@ -74,11 +75,13 @@ export class DeferredLightingPass implements RenderPass {
    */
   constructor(
     producer: GBufferPass,
-    private readonly lighting: DeferredLightingShader = {
+    lighting: DeferredLightingShader = {
       name: 'DeferredLighting/Lambert',
       fragmentSource
     }
   ) {
+    this.lighting = lighting
+
     if (!(producer instanceof GBufferPass)) {
       throw new InvalidDeferredLightingError('producer', 'must reference a GBufferPass')
     }

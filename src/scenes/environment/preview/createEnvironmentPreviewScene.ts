@@ -56,6 +56,9 @@ function bindings(environment: PreviewTextures): Record<string, MaterialParamete
 }
 
 class EnvironmentPreviewPass implements RenderPass {
+  private readonly environment: EnvironmentBakePipeline
+  private readonly block: ParameterBlock
+  private readonly fallback: PreviewTextures
   readonly name = 'EnvironmentPreviewPrepare'
   lastCleanupError: unknown = null
   private lease: EnvironmentBakeLease | null = null
@@ -64,10 +67,13 @@ class EnvironmentPreviewPass implements RenderPass {
   private readonly detach: () => void
 
   constructor(
-    private readonly environment: EnvironmentBakePipeline,
-    private readonly block: ParameterBlock,
-    private readonly fallback: PreviewTextures
+    environment: EnvironmentBakePipeline,
+    block: ParameterBlock,
+    fallback: PreviewTextures
   ) {
+    this.environment = environment
+    this.block = block
+    this.fallback = fallback
     // Engine 先退出旧 Scene，再释放旧 RenderPipeline。
     this.detach = environment.onDispose(() => this.releaseLease())
   }

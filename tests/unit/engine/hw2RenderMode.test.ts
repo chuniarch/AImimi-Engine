@@ -92,6 +92,7 @@ vi.mock('@/utils/platform', () => ({ getClampedDPR: () => 2 }))
 
 /** 可控设备端口；不模拟 Scene、矩阵或新 Renderer 的行为。 */
 class Device implements RenderBackend {
+  private readonly canvas: HTMLCanvasElement
   private epoch = {}
   private readyValue = true
   get resourceEpoch(): object | null {
@@ -113,7 +114,9 @@ class Device implements RenderBackend {
   disposals = 0
   failDispose = false
 
-  constructor(private readonly canvas: HTMLCanvasElement) {}
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas
+  }
 
   resizeDrawingBuffer(width: number, height: number, ratio: number): void {
     this.canvas.width = Math.max(1, Math.floor(width * ratio))
@@ -140,12 +143,17 @@ class Device implements RenderBackend {
  * 真实预检只在 program 第一次 draw 前（冷路径）做；空场景没有 draw，所以放在进门时，而且每次都查。
  */
 class PreflightDevice extends Device {
+  private readonly gl: { readonly NO_ERROR: number; getError(): number }
+  private readonly preflights: number[][]
+
   constructor(
     canvas: HTMLCanvasElement,
-    private readonly gl: { readonly NO_ERROR: number; getError(): number },
-    private readonly preflights: number[][]
+    gl: { readonly NO_ERROR: number; getError(): number },
+    preflights: number[][]
   ) {
     super(canvas)
+    this.gl = gl
+    this.preflights = preflights
   }
 
   override withRenderSurface(
@@ -196,15 +204,17 @@ function setupOf(pair: Pair, passes: readonly RenderPass[] = [new ForwardPass()]
  * failDispose 用来模拟旧 Pipeline 清理失败，onDispose 用来模拟释放回调重入。
  */
 class ProbePass implements RenderPass {
+  readonly name: string
+  private readonly events: string[]
   executions = 0
   disposals = 0
   failDispose: unknown = null
   onDispose: (() => void) | null = null
 
-  constructor(
-    readonly name: string,
-    private readonly events: string[] = []
-  ) {}
+  constructor(name: string, events: string[] = []) {
+    this.name = name
+    this.events = events
+  }
 
   execute(): undefined {
     this.executions++

@@ -53,6 +53,9 @@ interface Entry {
  * Manager 只释放 GPU 表示，不 dispose CPU、不增加 Scene 引用数。
  */
 export class WebGL1DepthBufferManager {
+  private readonly gl: WebGLRenderingContext
+  private readonly generation: WebGL1ResourceGeneration
+  private readonly hooks: WebGL1DepthBufferOwnerHooks
   private readonly entries = new Map<DepthBufferResource, Entry>()
   private readonly ownedRecords = new WeakSet<WebGL1DepthBufferResource>()
   private closing = false
@@ -60,10 +63,12 @@ export class WebGL1DepthBufferManager {
 
   /** 构造不发 GL；调用方必须显式提供 generation 与依赖删除屏障。 */
   constructor(
-    private readonly gl: WebGLRenderingContext,
-    private readonly generation: WebGL1ResourceGeneration,
-    private readonly hooks: WebGL1DepthBufferOwnerHooks
+    gl: WebGLRenderingContext,
+    generation: WebGL1ResourceGeneration,
+    hooks: WebGL1DepthBufferOwnerHooks
   ) {
+    this.generation = generation
+    this.hooks = hooks
     this.gl = guardWebGL1ResourceContext(gl, generation)
   }
 

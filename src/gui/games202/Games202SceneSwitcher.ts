@@ -16,6 +16,9 @@ export type HomeworkName = (typeof HOMEWORK_NAMES)[number]
  * 四个作业的 loader 立即交还会话 disposer，不把默认资产加载放进这个队列。
  */
 export class Games202SceneSwitcher {
+  private readonly load: (name: HomeworkName) => Promise<SceneDisposer>
+  private readonly beforeLoad: () => void
+
   /** 队列尾永远恢复为 fulfilled；单次操作的原始 rejection 仍交给调用方。 */
   private tail: Promise<void> = Promise.resolve()
 
@@ -32,10 +35,10 @@ export class Games202SceneSwitcher {
    * @param load - 返回当前作业清理句柄；四个作业均不在此等待 session.ready。
    * @param beforeLoad - 清理成功后执行的设备模式校验与旧 pass 清理屏障。
    */
-  constructor(
-    private readonly load: (name: HomeworkName) => Promise<SceneDisposer>,
-    private readonly beforeLoad: () => void
-  ) {}
+  constructor(load: (name: HomeworkName) => Promise<SceneDisposer>, beforeLoad: () => void) {
+    this.load = load
+    this.beforeLoad = beforeLoad
+  }
 
   /** 请求最新作业；过期排队请求正常结束，故返回不代表该作业一定安装。 */
   async switchTo(name: HomeworkName): Promise<void> {

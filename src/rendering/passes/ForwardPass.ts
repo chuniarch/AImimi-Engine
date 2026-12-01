@@ -15,7 +15,11 @@ import type { RenderPassContext } from './RenderPassContext'
 export class ForwardPass implements RenderPass {
   public readonly name: string = 'ForwardPass'
 
-  constructor(private readonly prepareOpaque?: (context: RenderPassContext) => void) {}
+  private readonly prepareOpaque?: (context: RenderPassContext) => void
+
+  constructor(prepareOpaque?: (context: RenderPassContext) => void) {
+    this.prepareOpaque = prepareOpaque
+  }
 
   execute(context: RenderPassContext): undefined {
     context.backend.withRenderSurface(

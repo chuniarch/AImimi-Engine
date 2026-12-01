@@ -73,6 +73,13 @@ function copyFloat32(values: readonly number[], length: number, field: string): 
  * 使用 ShaderModule 的声明元数据或受控的布局推导，不复用本类查询 GL 的实现。
  */
 export class WebGL1Uniforms {
+  private readonly preflightSamples?: (
+    requests: readonly { name: string; binding: TextureSamplingBinding }[]
+  ) => void
+  private readonly stageLimits?: Pick<
+    WebGL1Capabilities,
+    'maxVertexTextureUnits' | 'maxCombinedTextureUnits'
+  >
   private readonly gl: WebGLRenderingContext
   private readonly maxTextureUnits: number
   private readonly resolveCube: (
@@ -98,15 +105,14 @@ export class WebGL1Uniforms {
       uniformName: string
     ) => Pick<WebGL1TextureResource, 'handle' | 'target'>,
     resolve2D: (source: Texture2DSamplingSource, uniformName: string) => WebGLTexture,
-    private readonly preflightSamples?: (
+    preflightSamples?: (
       requests: readonly { name: string; binding: TextureSamplingBinding }[]
     ) => void,
     assertCurrent: () => void = () => {},
-    private readonly stageLimits?: Pick<
-      WebGL1Capabilities,
-      'maxVertexTextureUnits' | 'maxCombinedTextureUnits'
-    >
+    stageLimits?: Pick<WebGL1Capabilities, 'maxVertexTextureUnits' | 'maxCombinedTextureUnits'>
   ) {
+    this.preflightSamples = preflightSamples
+    this.stageLimits = stageLimits
     // A lost event may arrive synchronously inside any GL call. Check the captured
     // generation both before and after each call, not only around the upload batch.
     this.gl = new Proxy(gl, {

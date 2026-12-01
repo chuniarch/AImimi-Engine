@@ -70,6 +70,12 @@ interface Group {
  * 只有 FBO 删除成功或整个 generation 失效才拆边；不 retain/dispose CPU 附件。
  */
 export class WebGL1RenderTargetManager {
+  private readonly gl: WebGLRenderingContext
+  private readonly capabilities: WebGL1Capabilities
+  private readonly generation: WebGL1ResourceGeneration
+  private readonly textures: WebGL1TextureManager
+  private readonly depths: WebGL1DepthBufferManager
+  private readonly hooks: WebGL1StorageManagerHooks
   private readonly entries = new Map<RenderTarget, Entry>()
   private readonly textureUsers = new Map<WebGL1TextureResource, Set<Group>>()
   private readonly depthUsers = new Map<WebGL1DepthBufferResource, Set<Group>>()
@@ -77,13 +83,18 @@ export class WebGL1RenderTargetManager {
   private disposing = false
 
   constructor(
-    private readonly gl: WebGLRenderingContext,
-    private readonly capabilities: WebGL1Capabilities,
-    private readonly generation: WebGL1ResourceGeneration,
-    private readonly textures: WebGL1TextureManager,
-    private readonly depths: WebGL1DepthBufferManager,
-    private readonly hooks: WebGL1StorageManagerHooks
+    gl: WebGLRenderingContext,
+    capabilities: WebGL1Capabilities,
+    generation: WebGL1ResourceGeneration,
+    textures: WebGL1TextureManager,
+    depths: WebGL1DepthBufferManager,
+    hooks: WebGL1StorageManagerHooks
   ) {
+    this.capabilities = capabilities
+    this.generation = generation
+    this.textures = textures
+    this.depths = depths
+    this.hooks = hooks
     this.gl = guardWebGL1ResourceContext(gl, generation)
   }
 

@@ -33,6 +33,7 @@ const baseSampler = { minFilter: 'nearest', magFilter: 'nearest' } as const
 
 /** One owner per ocean layer. Each successful assemble advances foam by one simulation step. */
 export class FFTOceanAssemblyStage extends Resource {
+  private readonly size: number
   protected readonly resourceType = 'FFTOceanAssemblyStage'
   private readonly children: Resource[] = []
   private readonly slots: readonly [Slot, Slot]
@@ -43,11 +44,10 @@ export class FFTOceanAssemblyStage extends Resource {
   private history?: History
   private busy = false
 
-  constructor(
-    private readonly size: number,
-    derivativeLayout: 'corrected' | 'raw' = 'corrected'
-  ) {
+  constructor(size: number, derivativeLayout: 'corrected' | 'raw' = 'corrected') {
     super()
+    this.size = size
+
     if (!Number.isInteger(Math.log2(size)) || size < 2 || size > 512)
       throw new RangeError('Assembly resolution must be a power of two in [2,512]')
     this.slots = [this.createSlot(0), this.createSlot(1)]

@@ -24,15 +24,13 @@ const MAX_SAMPLES = 1024
  * 镜面层固定读源 base，其余层沿用原 GGX shader 的隐式源 LOD。
  */
 export class EnvironmentPrefilterBake extends EnvironmentCubeBake {
+  private readonly source: EnvironmentBaseBake
   protected override readonly resourceType = 'EnvironmentPrefilterBake'
   readonly maxReflectionLod: number
   private readonly sampleCount: number
   private readonly sourceMipmaps: boolean
 
-  constructor(
-    private readonly source: EnvironmentBaseBake,
-    options: EnvironmentPrefilterOptions
-  ) {
+  constructor(source: EnvironmentBaseBake, options: EnvironmentPrefilterOptions) {
     if (options.sourceMipmaps !== undefined && typeof options.sourceMipmaps !== 'boolean')
       throw new TypeError('sourceMipmaps must be boolean')
     const sampleCount = options.sampleCount ?? MAX_SAMPLES
@@ -45,6 +43,8 @@ export class EnvironmentPrefilterBake extends EnvironmentCubeBake {
     }
 
     super('environment/prefilter', options.faceSize, 'manual', fragmentSource)
+    this.source = source
+
     const lastMip = this.texture.descriptor.mipLevelCount - 1
     const maxReflectionLod = options.maxReflectionLod ?? Math.min(6, lastMip)
     if (!Number.isInteger(maxReflectionLod) || maxReflectionLod < 0 || maxReflectionLod > lastMip) {

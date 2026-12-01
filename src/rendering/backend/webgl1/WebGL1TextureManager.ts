@@ -60,6 +60,10 @@ interface Entry {
  * ready 命中不重传，不 dispose CPU、不 close 图片，不证明 render 内容已生产。
  */
 export class WebGL1TextureManager {
+  private readonly gl: WebGLRenderingContext
+  private readonly capabilities: WebGL1TextureCapabilities
+  private readonly generation: WebGL1ResourceGeneration
+  private readonly hooks: WebGL1TextureOwnerHooks
   private readonly entries = new Map<TextureResource, Entry>()
   private readonly ownedRecords = new WeakSet<WebGL1TextureResource>()
   private closing = false
@@ -68,11 +72,14 @@ export class WebGL1TextureManager {
 
   /** 仅组装依赖，构造不发 GL；beforeDelete 必须由 coordinator 显式连接。 */
   constructor(
-    private readonly gl: WebGLRenderingContext,
-    private readonly capabilities: WebGL1TextureCapabilities,
-    private readonly generation: WebGL1ResourceGeneration,
-    private readonly hooks: WebGL1TextureOwnerHooks
+    gl: WebGLRenderingContext,
+    capabilities: WebGL1TextureCapabilities,
+    generation: WebGL1ResourceGeneration,
+    hooks: WebGL1TextureOwnerHooks
   ) {
+    this.capabilities = capabilities
+    this.generation = generation
+    this.hooks = hooks
     this.gl = guardWebGL1ResourceContext(gl, generation)
   }
 

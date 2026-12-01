@@ -125,6 +125,15 @@ interface ViewportRequest {
  * 新模式 lost/退出失败时也不能退回旧链。
  */
 export class Engine {
+  private readonly canvas: HTMLCanvasElement
+  private readonly gl: WebGLRenderingContext
+  public readonly camera: LegacyPerspectiveCamera
+  private readonly cameraControls: OrbitControls
+  private readonly frameClock: FrameClock
+  public readonly legacyRenderer: WebGLRenderer
+  private readonly perfMonitor: PerformanceMonitor
+  private readonly debugDrawErrors: boolean
+  private readonly pixelRatio?: (viewportWidth: number) => number
   private readonly sceneSlot = new EngineSceneSlot()
   private session: RenderSession | null = null
 
@@ -215,17 +224,26 @@ export class Engine {
 
   /** 工厂完成平台装配后才注册可解绑的具名监听。 */
   private constructor(
-    private readonly canvas: HTMLCanvasElement,
-    private readonly gl: WebGLRenderingContext,
-    public readonly camera: LegacyPerspectiveCamera,
-    private readonly cameraControls: OrbitControls,
-    private readonly frameClock: FrameClock,
-    public readonly legacyRenderer: WebGLRenderer,
-    private readonly perfMonitor: PerformanceMonitor,
+    canvas: HTMLCanvasElement,
+    gl: WebGLRenderingContext,
+    camera: LegacyPerspectiveCamera,
+    cameraControls: OrbitControls,
+    frameClock: FrameClock,
+    legacyRenderer: WebGLRenderer,
+    perfMonitor: PerformanceMonitor,
     viewport: ViewportRequest,
-    private readonly debugDrawErrors: boolean,
-    private readonly pixelRatio?: (viewportWidth: number) => number
+    debugDrawErrors: boolean,
+    pixelRatio?: (viewportWidth: number) => number
   ) {
+    this.canvas = canvas
+    this.gl = gl
+    this.camera = camera
+    this.cameraControls = cameraControls
+    this.frameClock = frameClock
+    this.legacyRenderer = legacyRenderer
+    this.perfMonitor = perfMonitor
+    this.debugDrawErrors = debugDrawErrors
+    this.pixelRatio = pixelRatio
     this.viewportRequest = viewport
     this.appliedPixelRatio = viewport.ratio
     window.addEventListener('resize', this.handleResize)

@@ -28,13 +28,15 @@ export function createHW1LightBlock(): ParameterBlock {
  * 本 Pass 只借用 block，不保存 Light、不重新遍历 Scene，也不创建 GPU 对象。
  */
 export class HW1LightingPass implements RenderPass {
+  private readonly lightUUID: string
+  private readonly block: ParameterBlock
   readonly name = 'HW1LightingPass'
   private disposed = false
 
-  constructor(
-    private readonly lightUUID: string,
-    private readonly block: ParameterBlock
-  ) {
+  constructor(lightUUID: string, block: ParameterBlock) {
+    this.lightUUID = lightUUID
+    this.block = block
+
     block.assertUsable()
   }
 
