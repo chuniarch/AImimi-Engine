@@ -1,5 +1,13 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { EnvironmentBaseBake } from '@/rendering/environment/EnvironmentBaseBake'
+import {
+  EnvironmentBakePipeline,
+  type EnvironmentBakeResult
+} from '@/rendering/environment/EnvironmentBakePipeline'
+import { EnvironmentBrdfLutBake } from '@/rendering/environment/EnvironmentBrdfLutBake'
+import { EnvironmentPrefilterBake } from '@/rendering/environment/EnvironmentPrefilterBake'
+import { loadEnvironmentSource } from '@/rendering/environment/loadEnvironmentSource'
 import type { DrawSubmission } from '@/rendering/backend/RenderBackend'
 import { WebGL1Backend } from '@/rendering/backend/webgl1/WebGL1Backend'
 import { Resource } from '@/rendering/core/Resource'
@@ -9,7 +17,9 @@ import { requireNonNull } from '@/rendering/core/requireNonNull'
 import { Geometry } from '@/rendering/resources/Geometry'
 import { Material } from '@/rendering/resources/Material'
 import { RenderTarget } from '@/rendering/resources/RenderTarget'
+import { createRenderTexture, type RenderTexture } from '@/rendering/resources/RenderTexture'
 import { createTextureSamplingBinding } from '@/rendering/resources/TextureSamplingBinding'
+import { createTextureWriteView } from '@/rendering/resources/TextureWriteView'
 import { RenderTargetBundle } from '@/rendering/resources/RenderTargetBundle'
 import { ShaderModule } from '@/rendering/resources/ShaderModule'
 import { DataTexture2D, ImageTexture2D } from '@/rendering/resources/Texture2D'
@@ -602,3 +612,993 @@ describe('WebGL1 texture sampling real GPU', () => {
     external.expectRestored()
   })
 })
+
+/**
+ * @remarks
+ * [DESIGN-WEIGHT:3][environment-bake-float-cube-roundtrip]
+ * 先由 sampler2D 读取 HDR 像素并写 +X，再由 samplerCube 写另一张浮点目标。
+ * 只有最后的像素读取和外部状态检查直接用 GL。
+ */
+function expectFloatCubeRoundTrip(
+  f: ReturnType<typeof fixture>,
+  source: DataTexture2D,
+  samples: readonly {
+    readonly uv: readonly [number, number]
+    readonly expected: readonly [number, number, number, number]
+  }[]
+): void {
+  const external = externalSurface(f.gl)
+  const storage = { format: 'rgba', type: 'float32' } as const
+  const sampler = { minFilter: 'linear', magFilter: 'linear' } as const
+  const cube = f.own(
+    createRenderTexture({
+      label: 'test/environment/cube',
+      production: 'manual',
+      descriptor: {
+        dimension: 'cube',
+        width: 4,
+        height: 4,
+        mipLevelCount: 1,
+        storage,
+        colorSpace: 'linear'
+      },
+      defaultSampler: sampler
+    })
+  )
+  const face = f.own(
+    new RenderTarget(
+      {
+        colors: [
+          createTextureWriteView({
+            kind: 'cube-face',
+            face: 'positive-x',
+            mipLevel: 0,
+            texture: cube
+          })
+        ]
+      },
+      { label: 'test/environment/+X/mip0' }
+    )
+  )
+  const output = f.own(
+    new RenderTargetBundle({
+      label: 'test/environment/readback',
+      width: 1,
+      height: 1,
+      colors: [{ storage, colorSpace: 'linear' }]
+    })
+  ).target
+
+  const writer = f.material(`
+    precision highp float;
+    uniform highp sampler2D uSource;
+    uniform vec2 uUv;
+    void main() { gl_FragColor = texture2D(uSource, uUv); }
+  `)
+  writer.setParameter('uSource', {
+    type: 'texture2D',
+    value: createTextureSamplingBinding(source)
+  })
+  const reader = f.material(`
+    precision highp float;
+    uniform highp samplerCube uCube;
+    void main() { gl_FragColor = textureCube(uCube, vec3(1.0, 0.0, 0.0)); }
+  `)
+  reader.setParameter('uCube', {
+    type: 'cubeTexture',
+    value: createTextureSamplingBinding(cube)
+  })
+
+  for (const { uv, expected } of samples) {
+    writer.setParameter('uUv', { type: 'vec2', value: uv })
+    f.backend.withRenderSurface({ surface: { kind: 'render-target', target: face } }, () => {
+      expect(Array.from(f.gl.getParameter(f.gl.VIEWPORT) as Int32Array)).toEqual([0, 0, 4, 4])
+      f.backend.draw(f.submission(writer))
+      expect(f.gl.getError(), '+X mip 0 draw').toBe(f.gl.NO_ERROR)
+    })
+    external.expectRestored()
+
+    f.backend.withRenderSurface({ surface: { kind: 'render-target', target: output } }, () => {
+      f.backend.draw(f.submission(reader))
+      expect(f.gl.getError(), '+X samplerCube draw').toBe(f.gl.NO_ERROR)
+      const pixel = new Float32Array(4)
+      f.gl.readPixels(0, 0, 1, 1, f.gl.RGBA, f.gl.FLOAT, pixel)
+      expect(f.gl.getError(), 'RGBA float readback').toBe(f.gl.NO_ERROR)
+      expected.forEach((value, channel) => {
+        expect(Math.abs(pixel[channel]! - value), 'HDR channel ' + channel).toBeLessThanOrEqual(
+          0.001
+        )
+      })
+    })
+    external.expectRestored()
+  }
+}
+
+it('environment bake: round-trips signed HDR through the +X cube face', () => {
+  const f = fixture()
+  const expected = [4, -0.25, 0.5, 1] as const
+  const source = f.own(
+    new DataTexture2D({
+      label: 'test/environment/input',
+      storage: { format: 'rgba', type: 'float32' },
+      colorSpace: 'linear',
+      sampler: { minFilter: 'linear', magFilter: 'linear' },
+      source: { width: 1, height: 1, data: new Float32Array(expected) }
+    })
+  )
+  expectFloatCubeRoundTrip(f, source, [{ uv: [0.5, 0.5], expected }])
+})
+
+/**
+ * [DESIGN-WEIGHT:3][environment-source-pixel-contract]
+ * 两份 4×2 文件各有两行不同色值。UV 指向 texel 中心，检查不会翻转两次、
+ * 不会交换通道或截断 HDR。EXR 下行的绿色通道专门验证负值。
+ */
+it.each([
+  {
+    extension: '.hdr',
+    basePath: new URL('../../../../fixtures/environment/orientation.hdr', import.meta.url).href,
+    bottom: [4, 4, 0, 1],
+    top: [2, 0, 2, 1]
+  },
+  {
+    extension: '.exr',
+    basePath: new URL('../../../../fixtures/environment/orientation.exr', import.meta.url).href,
+    bottom: [4, -0.25, 0.5, 1],
+    top: [2, 0.75, 0.125, 1]
+  }
+] as const)(
+  'environment bake: decodes a real $extension and preserves both rows through +X',
+  async (asset) => {
+    const f = fixture()
+    const source = f.own(
+      await loadEnvironmentSource({
+        basePath: asset.basePath,
+        extension: asset.extension,
+        inputColorSpace: 'linear-srgb'
+      })
+    )
+    expect(source.descriptor).toMatchObject({
+      width: 4,
+      height: 2,
+      storage: { format: 'rgba', type: 'float32' },
+      colorSpace: 'linear'
+    })
+    expectFloatCubeRoundTrip(f, source, [
+      { uv: [0.125, 0.25], expected: asset.bottom },
+      { uv: [0.125, 0.75], expected: asset.top }
+    ])
+  }
+)
+
+type Direction = readonly [number, number, number]
+
+const LUT_RESOLUTION = 16
+const LUT_SAMPLES = 256
+
+/** CPU 参考按 N=(0,0,1) 直接求标量点积，不共享 shader 或采样实现。 */
+function integrateBrdfReference(u: number, v: number): readonly [number, number] {
+  const viewZ = Math.max(0.0001, u)
+  const viewX = Math.sqrt(1 - viewZ ** 2)
+  const roughness = Math.max(0.04, v)
+  const k = roughness ** 2 / 2
+  const smithView = viewZ * (1 - k) + k
+  let scale = 0
+  let bias = 0
+  for (let index = 0; index < LUT_SAMPLES; index++) {
+    // 反转 8 位整数得到 Hammersley 的第二维；本用例固定为 256 次采样。
+    let bits = index
+    let reversed = 0
+    for (let bit = 0; bit < 8; bit++) {
+      reversed = (reversed << 1) | (bits & 1)
+      bits >>>= 1
+    }
+    const xi = reversed / 256
+    const azimuth = (2 * Math.PI * index) / LUT_SAMPLES
+    const halfZ = Math.sqrt((1 - xi) / (1 - xi + roughness ** 4 * xi))
+    const halfX = Math.sin(azimuth) * Math.sqrt(1 - halfZ ** 2)
+    const viewHalf = viewX * halfX + viewZ * halfZ
+    const lightZ = 2 * viewHalf * halfZ - viewZ
+    if (lightZ <= 0) continue
+
+    const smith = (viewZ * lightZ) / (smithView * (lightZ * (1 - k) + k))
+    const visibility = (smith * viewHalf) / Math.max(0.0001, viewZ * halfZ)
+    const fresnel = (1 - viewHalf) ** 5
+    scale += visibility * (1 - fresnel)
+    bias += visibility * fresnel
+  }
+  return [scale / LUT_SAMPLES, bias / LUT_SAMPLES]
+}
+
+function brdfReferenceAtTexel(x: number, y: number): readonly [number, number] {
+  return integrateBrdfReference((x + 0.5) / LUT_RESOLUTION, (y + 0.5) / LUT_RESOLUTION)
+}
+
+it('environment BRDF LUT: matches CPU integration at every 16×16 texel center', () => {
+  const f = fixture()
+  const external = externalSurface(f.gl)
+  const bake = f.own(
+    new EnvironmentBrdfLutBake({
+      resolution: LUT_RESOLUTION,
+      sampleCount: LUT_SAMPLES
+    })
+  )
+  bake.execute(f.backend)
+  external.expectRestored()
+  const target = f.own(
+    new RenderTarget(
+      {
+        colors: [{ kind: '2d', mipLevel: 0, texture: bake.getResult(f.backend) }]
+      },
+      { label: 'test/environment/brdf-lut-readback' }
+    )
+  )
+  const pixels = new Float32Array(LUT_RESOLUTION ** 2 * 4)
+  f.backend.withRenderSurface({ surface: { kind: 'render-target', target } }, () => {
+    f.gl.readPixels(0, 0, LUT_RESOLUTION, LUT_RESOLUTION, f.gl.RGBA, f.gl.FLOAT, pixels)
+    expect(f.gl.getError()).toBe(f.gl.NO_ERROR)
+  })
+  external.expectRestored()
+  let maxError = 0
+  for (let y = 0; y < LUT_RESOLUTION; y++) {
+    for (let x = 0; x < LUT_RESOLUTION; x++) {
+      const [a, b] = brdfReferenceAtTexel(x, y)
+      const offset = (y * LUT_RESOLUTION + x) * 4
+      for (const [channel, expected] of [a, b, 0, 1].entries()) {
+        const actual = pixels[offset + channel]!
+        expect(Number.isFinite(actual), `texel (${x}, ${y}), channel ${channel}`).toBe(true)
+        const error = Math.abs(actual - expected)
+        maxError = Math.max(maxError, error)
+        expect(
+          error,
+          `texel (${x}, ${y}), channel ${channel}, got ${actual}, expected ${expected}`
+        ).toBeLessThanOrEqual(0.005)
+      }
+    }
+  }
+  console.info('environment BRDF LUT', { texels: LUT_RESOLUTION ** 2, maxError })
+})
+
+it('environment BRDF LUT: linearly samples A and B and combines them with a GGX cube', () => {
+  const f = fixture()
+  const external = externalSurface(f.gl)
+  const radiance = [4, -0.25, 1.5] as const
+  const source = floatSource(f, 1, 1, new Float32Array([...radiance, 1]))
+  const base = f.own(new EnvironmentBaseBake(source, 4))
+  base.execute(f.backend)
+  const prefilter = f.own(new EnvironmentPrefilterBake(base, { faceSize: 4, sampleCount: 8 }))
+  prefilter.execute(f.backend)
+  const lut = f.own(
+    new EnvironmentBrdfLutBake({
+      resolution: LUT_RESOLUTION,
+      sampleCount: LUT_SAMPLES
+    })
+  )
+  lut.execute(f.backend)
+
+  const material = f.material(`
+    precision highp float;
+    uniform highp samplerCube uPrefiltered;
+    uniform highp sampler2D uBrdf;
+    uniform vec2 uCoordinates;
+    uniform vec3 uF0;
+    void main() {
+      vec2 coefficients = texture2D(uBrdf, uCoordinates).rg;
+      vec3 prefiltered = textureCube(uPrefiltered, vec3(1.0, 0.0, 0.0)).rgb;
+      gl_FragColor = vec4(prefiltered * (uF0 * coefficients.x + coefficients.y), 1.0);
+    }
+  `)
+  const f0 = [0.04, 0.35, 0.8] as const
+  const u = 8 / LUT_RESOLUTION
+  const v = 5 / LUT_RESOLUTION
+  material.setParameter('uPrefiltered', {
+    type: 'cubeTexture',
+    value: createTextureSamplingBinding(prefilter.getResult(f.backend))
+  })
+  material.setParameter('uBrdf', {
+    type: 'texture2D',
+    value: createTextureSamplingBinding(lut.getResult(f.backend))
+  })
+  material.setParameter('uCoordinates', { type: 'vec2', value: [u, v] })
+  material.setParameter('uF0', { type: 'vec3', value: f0 })
+  const output = f.own(
+    new RenderTargetBundle({
+      label: 'test/environment/brdf-combination',
+      width: 1,
+      height: 1,
+      colors: [{ storage: { format: 'rgba', type: 'float32' }, colorSpace: 'linear' }]
+    })
+  ).target
+
+  // (8/16, 5/16) 在四个 texel 中心之间，线性权重均为 1/4。
+  const coefficients = [
+    brdfReferenceAtTexel(7, 4),
+    brdfReferenceAtTexel(8, 4),
+    brdfReferenceAtTexel(7, 5),
+    brdfReferenceAtTexel(8, 5)
+  ]
+  const a = coefficients.reduce((sum, [scale]) => sum + scale, 0) / 4
+  const b = coefficients.reduce((sum, [, bias]) => sum + bias, 0) / 4
+  const expected = [...radiance.map((value, channel) => value * (f0[channel]! * a + b)), 1]
+  const pixel = new Float32Array(4)
+  f.backend.withRenderSurface({ surface: { kind: 'render-target', target: output } }, () => {
+    f.backend.draw(f.submission(material))
+    f.gl.readPixels(0, 0, 1, 1, f.gl.RGBA, f.gl.FLOAT, pixel)
+    expect(f.gl.getError()).toBe(f.gl.NO_ERROR)
+  })
+  external.expectRestored()
+  const errors = expected.map((value, channel) => Math.abs(pixel[channel]! - value))
+  expect(Math.max(...errors)).toBeLessThanOrEqual(0.005)
+  console.info('environment BRDF combination', { gpu: Array.from(pixel), cpu: expected })
+})
+
+function bakeCube(f: ReturnType<typeof fixture>, source: DataTexture2D, faceSize: number) {
+  const external = externalSurface(f.gl)
+  const bake = f.own(new EnvironmentBaseBake(source, faceSize))
+  bake.execute(f.backend)
+  external.expectRestored()
+  return bake.getResult(f.backend)
+}
+
+/** 用独立浮点 FBO 通过 Backend 采样，保持原始 HDR 数值。 */
+function cubeReadback(
+  f: ReturnType<typeof fixture>,
+  cube: RenderTexture,
+  mode: 'explicit-lod' | 'implicit' = 'implicit'
+) {
+  const external = externalSurface(f.gl)
+  const explicitLod = mode === 'explicit-lod'
+  const reader = f.material(
+    `${explicitLod ? '#extension GL_EXT_shader_texture_lod : require' : ''}
+    precision highp float;
+    uniform highp samplerCube uCube;
+    uniform vec3 uDirection;
+    uniform float uSample;
+    void main() {
+      gl_FragColor = ${
+        explicitLod
+          ? 'textureCubeLodEXT(uCube, uDirection, uSample)'
+          : 'textureCube(uCube, uDirection + vec3(0.0, 0.0, uSample * (gl_FragCoord.x - 0.5)))'
+      };
+    }
+  `,
+    explicitLod
+  )
+  reader.setParameter('uCube', {
+    type: 'cubeTexture',
+    value: createTextureSamplingBinding(
+      cube,
+      explicitLod ? { minFilter: 'nearest-mipmap-nearest', magFilter: 'nearest' } : undefined
+    )
+  })
+  const output = f.own(
+    new RenderTargetBundle({
+      label: 'test/environment/cube-readback',
+      width: 2,
+      height: 2,
+      colors: [{ storage: { format: 'rgba', type: 'float32' }, colorSpace: 'linear' }]
+    })
+  ).target
+
+  return (direction: Direction, sample = 0): Float32Array => {
+    reader.setParameter('uDirection', { type: 'vec3', value: direction })
+    reader.setParameter('uSample', { type: 'float', value: sample })
+    const pixel = new Float32Array(4)
+    f.backend.withRenderSurface({ surface: { kind: 'render-target', target: output } }, () => {
+      f.backend.draw(f.submission(reader))
+      f.gl.readPixels(0, 0, 1, 1, f.gl.RGBA, f.gl.FLOAT, pixel)
+      expect(f.gl.getError()).toBe(f.gl.NO_ERROR)
+    })
+    external.expectRestored()
+    return pixel
+  }
+}
+
+function cubeSampler(
+  f: ReturnType<typeof fixture>,
+  cube: RenderTexture,
+  mode: 'explicit-lod' | 'implicit' = 'implicit'
+) {
+  const read = cubeReadback(f, cube, mode)
+  return (direction: Direction, expected: readonly number[], tolerance: number, sample = 0) => {
+    const pixel = read(direction, sample)
+    for (const [channel, value] of expected.entries()) {
+      expect(
+        Math.abs(pixel[channel]! - value),
+        `${mode} ${sample}, direction ${direction}, channel ${channel}, got ${pixel[channel]}, expected ${value}`
+      ).toBeLessThanOrEqual(tolerance)
+    }
+  }
+}
+
+function bakeSampler(f: ReturnType<typeof fixture>, source: DataTexture2D) {
+  return cubeSampler(f, bakeCube(f, source, 32))
+}
+
+function floatSource(
+  f: ReturnType<typeof fixture>,
+  width: number,
+  height: number,
+  data: Float32Array
+) {
+  return f.own(
+    new DataTexture2D({
+      label: 'test/environment/latlong',
+      storage: { format: 'rgba', type: 'float32' },
+      colorSpace: 'linear',
+      source: { width, height, data }
+    })
+  )
+}
+
+function environmentPipeline(f: ReturnType<typeof fixture>) {
+  return f.own(
+    new EnvironmentBakePipeline({
+      skyboxFaceSize: 4,
+      prefilter: { faceSize: 4, sampleCount: 8 },
+      brdfLut: { resolution: 4, sampleCount: 8 }
+    })
+  )
+}
+
+it('environment pipeline: keeps real GPU bindings alive through a complete group swap', async () => {
+  const f = fixture()
+  const external = externalSurface(f.gl)
+  const pipeline = environmentPipeline(f)
+  await pipeline.bake(f.backend, {
+    basePath: new URL('../../../../fixtures/environment/orientation.exr', import.meta.url).href,
+    extension: '.exr',
+    inputColorSpace: 'linear-srgb'
+  })
+  const first = requireNonNull(
+    pipeline.acquireResult(f.backend),
+    () => new Error('first bake unavailable')
+  )
+  try {
+    const previous = requireNonNull(first.getResult(), () => new Error('first lease unavailable'))
+    const reader = f.material(`
+      precision highp float;
+      uniform highp samplerCube uSkybox;
+      uniform highp samplerCube uPrefiltered;
+      uniform highp sampler2D uBrdf;
+      void main() {
+        vec3 north = vec3(0.0, 1.0, 0.0);
+        gl_FragColor = vec4(textureCube(uSkybox, north).r, textureCube(uPrefiltered, north).r,
+                            texture2D(uBrdf, vec2(0.5)).r, 1.0);
+      }
+    `)
+    const target = f.own(
+      new RenderTargetBundle({
+        label: 'test/environment/pipeline-readback',
+        width: 1,
+        height: 1,
+        colors: [{ storage: { format: 'rgba', type: 'float32' }, colorSpace: 'linear' }]
+      })
+    ).target
+    const bind = (result: EnvironmentBakeResult) => {
+      reader.setParameter('uSkybox', {
+        type: 'cubeTexture',
+        value: createTextureSamplingBinding(result.skybox)
+      })
+      reader.setParameter('uPrefiltered', {
+        type: 'cubeTexture',
+        value: createTextureSamplingBinding(result.prefilteredEnvironment)
+      })
+      reader.setParameter('uBrdf', {
+        type: 'texture2D',
+        value: createTextureSamplingBinding(result.brdfLUT)
+      })
+    }
+    const read = () => {
+      const pixel = new Float32Array(4)
+      f.backend.withRenderSurface({ surface: { kind: 'render-target', target } }, () => {
+        f.backend.draw(f.submission(reader))
+        f.gl.readPixels(0, 0, 1, 1, f.gl.RGBA, f.gl.FLOAT, pixel)
+        expect(f.gl.getError()).toBe(f.gl.NO_ERROR)
+      })
+      external.expectRestored()
+      return Array.from(pixel)
+    }
+    bind(previous)
+    const oldPixel = read()
+    expect(oldPixel[0]).toBeCloseTo(2, 3)
+    expect(oldPixel[1]).toBeCloseTo(2, 3)
+    expect(oldPixel[2]).toBeGreaterThan(0)
+
+    const nextSource = floatSource(f, 1, 1, new Float32Array([7, -0.25, 0.5, 1]))
+    await pipeline.bake(f.backend, nextSource)
+    const second = requireNonNull(
+      pipeline.acquireResult(f.backend),
+      () => new Error('second bake unavailable')
+    )
+    try {
+      const next = requireNonNull(second.getResult(), () => new Error('second lease unavailable'))
+      pipeline.collectRetired()
+      expect(read()).toEqual(oldPixel)
+      bind(next)
+      first.release()
+      pipeline.collectRetired()
+      expect(
+        [previous.skybox, previous.prefilteredEnvironment, previous.brdfLUT].map(
+          (t) => t.cleanupState
+        )
+      ).toEqual(['complete', 'complete', 'complete'])
+      expect(read()).toEqual([7, 7, oldPixel[2], 1])
+      expect(nextSource.disposed).toBe(false)
+    } finally {
+      second.release()
+    }
+  } finally {
+    first.release()
+  }
+})
+
+it('environment pipeline: invalidates a pending bake and all old leases on real context loss', async () => {
+  const f = fixture()
+  const pipeline = environmentPipeline(f)
+  const source = floatSource(f, 1, 1, new Float32Array([4, -0.25, 0.5, 1]))
+  const extension = requireNonNull(
+    f.gl.getExtension('WEBGL_lose_context'),
+    () => new Error('This acceptance test requires WEBGL_lose_context')
+  )
+  await pipeline.bake(f.backend, source)
+  const old = requireNonNull(
+    pipeline.acquireResult(f.backend),
+    () => new Error('old bake unavailable')
+  )
+  try {
+    const first = old.getResult()
+    const pending = pipeline.bake(f.backend, source)
+    const rejected = expect(pending).rejects.toThrow(/epoch changed/)
+    await triggerAndWait(f.canvas, 'webglcontextlost', () => extension.loseContext())
+    await rejected
+    expect(old.getResult()).toBeNull()
+    expect(pipeline.acquireResult(f.backend)).toBeNull()
+
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
+    await triggerAndWait(f.canvas, 'webglcontextrestored', () => extension.restoreContext())
+    expect(f.backend.ready).toBe(true)
+    expect(pipeline.acquireResult(f.backend)).toBeNull()
+    expect(old.getResult()).toBeNull()
+
+    await pipeline.bake(f.backend, source)
+    const rebuilt = requireNonNull(
+      pipeline.acquireResult(f.backend),
+      () => new Error('rebake unavailable')
+    )
+    try {
+      const result = requireNonNull(
+        rebuilt.getResult(),
+        () => new Error('rebake lease unavailable')
+      )
+      expect(result).not.toBe(first)
+      cubeSampler(f, result.skybox)([1, 0, 0], [4, -0.25, 0.5, 1], 0.002)
+      cubeSampler(f, result.prefilteredEnvironment, 'explicit-lod')(
+        [1, 0, 0],
+        [4, -0.25, 0.5, 1],
+        0.002,
+        result.maxReflectionLod
+      )
+      const target = f.own(
+        new RenderTarget(
+          { colors: [{ kind: '2d', mipLevel: 0, texture: result.brdfLUT }] },
+          { label: 'test/environment/rebuilt-brdf' }
+        )
+      )
+      const brdf = new Float32Array(4)
+      f.backend.withRenderSurface({ surface: { kind: 'render-target', target } }, () => {
+        f.gl.readPixels(2, 2, 1, 1, f.gl.RGBA, f.gl.FLOAT, brdf)
+        expect(f.gl.getError()).toBe(f.gl.NO_ERROR)
+      })
+      expect(brdf.every(Number.isFinite)).toBe(true)
+      expect(brdf[0]).toBeGreaterThan(0)
+      expect(brdf[3]).toBe(1)
+    } finally {
+      rebuilt.release()
+    }
+  } finally {
+    old.release()
+  }
+}, 15000)
+
+function mipFixtureSource(f: ReturnType<typeof fixture>) {
+  const width = 256
+  const height = 128
+  const data = new Float32Array(width * height * 4)
+  const positiveXColumns = [4, 8, 20, 16]
+  for (let row = 0; row < height; row++) {
+    const latitude = ((row + 0.5) / height - 0.5) * Math.PI
+    for (let column = 0; column < width; column++) {
+      const longitude = ((column + 0.5) / width - 0.5) * 2 * Math.PI
+      const x = Math.cos(latitude) * Math.cos(longitude)
+      const y = Math.sin(latitude)
+      const z = Math.cos(latitude) * Math.sin(longitude)
+      const axis = Math.max(Math.abs(x), Math.abs(y), Math.abs(z))
+      let face: number
+      if (axis === Math.abs(x)) {
+        face = x > 0 ? 0 : 1
+      } else if (axis === Math.abs(y)) {
+        face = y > 0 ? 2 : 3
+      } else {
+        face = z > 0 ? 4 : 5
+      }
+      const band = Math.min(3, Math.floor((1 - z / x) * 2))
+      const red = face === 0 ? positiveXColumns[band]! : 4 + face
+      data.set([red, (face - 3) * 0.25, 4 + face, 1], (row * width + column) * 4)
+    }
+  }
+  return floatSource(f, width, height, data)
+}
+
+it('environment GGX: preserves signed HDR on all 54 face levels of a 256×256 cube', () => {
+  const f = fixture()
+  const external = externalSurface(f.gl)
+  const expected = [4, -0.25, 64.5, 1]
+  const source = floatSource(f, 1, 1, new Float32Array(expected))
+  const generate = vi.spyOn(f.gl, 'generateMipmap')
+  onTestFinished(() => {
+    generate.mockRestore()
+  })
+  const base = f.own(new EnvironmentBaseBake(source, 4))
+  base.execute(f.backend)
+  const prefilter = f.own(new EnvironmentPrefilterBake(base, { faceSize: 256, sampleCount: 8 }))
+  prefilter.execute(f.backend)
+  external.expectRestored()
+  expect(generate).toHaveBeenCalledTimes(1)
+  const read = cubeSampler(f, prefilter.getResult(f.backend), 'explicit-lod')
+  const centers: Direction[] = [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1]
+  ]
+  for (let mip = 0; mip <= 8; mip++) {
+    for (const direction of centers) read(direction, expected, 0.002, mip)
+  }
+}, 15000)
+
+it('environment GGX: mirror LOD preserves face directions and clamps only when requested', () => {
+  const f = fixture()
+  const base = f.own(new EnvironmentBaseBake(mipFixtureSource(f), 4))
+  base.execute(f.backend)
+  const prefilter = f.own(new EnvironmentPrefilterBake(base, { faceSize: 4, sampleCount: 16 }))
+  prefilter.execute(f.backend)
+  const read = cubeSampler(f, prefilter.getResult(f.backend), 'explicit-lod')
+  read([1, 0, 0.25], [8, -0.75, 4, 1], 0.002)
+  read([1, 0, -0.25], [20, -0.75, 4, 1], 0.002)
+  read([-1, 0, 0], [5, -0.5, 5, 1], 0.002)
+  read([0, 1, 0], [6, -0.25, 6, 1], 0.002)
+  read([0, -1, 0], [7, 0, 7, 1], 0.002)
+  read([0, 0, 1], [8, 0.25, 8, 1], 0.002)
+  read([0, 0, -1], [9, 0.5, 9, 1], 0.002)
+
+  const clamped = f.own(
+    new EnvironmentPrefilterBake(base, {
+      faceSize: 1,
+      fireflyClamp: 3
+    })
+  )
+  clamped.execute(f.backend)
+  cubeSampler(f, clamped.getResult(f.backend), 'explicit-lod')([1, 0, 0], [3, -0.75, 3, 1], 0.002)
+})
+
+it('environment GGX: lowers a bright peak and spreads light to nearby directions', () => {
+  const f = fixture()
+  const width = 128
+  const height = 64
+  const pixels = new Float32Array(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    const latitude = ((y + 0.5) / height - 0.5) * Math.PI
+    for (let x = 0; x < width; x++) {
+      const longitude = ((x + 0.5) / width - 0.5) * 2 * Math.PI
+      const insideCap = Math.cos(latitude) * Math.cos(longitude) > 0.95
+      pixels.set([insideCap ? 16 : 1, 0, 0, 1], (y * width + x) * 4)
+    }
+  }
+  const base = f.own(new EnvironmentBaseBake(floatSource(f, width, height, pixels), 32))
+  base.execute(f.backend)
+  const prefilter = f.own(
+    new EnvironmentPrefilterBake(base, {
+      faceSize: 32,
+      maxReflectionLod: 3,
+      sampleCount: 128
+    })
+  )
+  prefilter.execute(f.backend)
+  const read = cubeReadback(f, prefilter.getResult(f.backend), 'explicit-lod')
+  const peak: Direction = [1, 0, 0]
+  const nearby: Direction = [1, 0, 0.65]
+  expect(read(peak)[0]).toBeCloseTo(16, 3)
+  expect(read(nearby)[0]).toBeCloseTo(1, 3)
+  const roughPeak = read(peak, 3)[0]!
+  const roughNearby = read(nearby, 3)[0]!
+  expect(roughPeak).toBeGreaterThan(1.4)
+  expect(roughPeak).toBeLessThan(5)
+  expect(roughNearby).toBeGreaterThan(1.15)
+  expect(roughNearby).toBeLessThan(4)
+  expect(read(peak, 5)[0]).toBeLessThan(5)
+})
+
+it('environment GGX: refuses sampling mip 0 while writing a different face at mip 1', () => {
+  const f = fixture()
+  const external = externalSurface(f.gl)
+  const source = floatSource(f, 1, 1, new Float32Array([4, -0.25, 0.5, 1]))
+  const base = f.own(new EnvironmentBaseBake(source, 4))
+  base.execute(f.backend)
+  const prefilter = f.own(new EnvironmentPrefilterBake(base, { faceSize: 4, sampleCount: 8 }))
+  prefilter.execute(f.backend)
+  const cube = prefilter.getResult(f.backend)
+  const target = f.own(
+    new RenderTarget(
+      {
+        colors: [{ kind: 'cube-face', face: 'negative-y', mipLevel: 1, texture: cube }]
+      },
+      { label: 'test/environment/cross-mip-feedback' }
+    )
+  )
+  const reader = f.material(`
+    precision highp float;
+    uniform highp samplerCube uCube;
+    void main() { gl_FragColor = textureCube(uCube, vec3(1.0, 0.0, 0.0)); }
+  `)
+  reader.setParameter('uCube', {
+    type: 'cubeTexture',
+    value: createTextureSamplingBinding(cube, { minFilter: 'linear' })
+  })
+  expect(() =>
+    f.backend.withRenderSurface({ surface: { kind: 'render-target', target } }, () => {
+      f.backend.draw(f.submission(reader))
+    })
+  ).toThrow(/cannot sample the current render target/)
+  expect(f.gl.getError()).toBe(f.gl.NO_ERROR)
+  external.expectRestored()
+})
+
+it('environment bake: reads the generated 4×4, 2×2 and 1×1 levels on all six faces', () => {
+  const f = fixture()
+  const read = cubeSampler(f, bakeCube(f, mipFixtureSource(f), 4), 'explicit-lod')
+  const constantFaces: readonly (readonly [Direction, readonly number[]])[] = [
+    [
+      [-1, 0, 0],
+      [5, -0.5, 5, 1]
+    ],
+    [
+      [0, 1, 0],
+      [6, -0.25, 6, 1]
+    ],
+    [
+      [0, -1, 0],
+      [7, 0, 7, 1]
+    ],
+    [
+      [0, 0, 1],
+      [8, 0.25, 8, 1]
+    ],
+    [
+      [0, 0, -1],
+      [9, 0.5, 9, 1]
+    ]
+  ]
+  // Point sampling separates mip contents from linear filtering across cube edges.
+  // The two inner +X columns are 8 and 20. Pair averages give [6, 18], then 12.
+  const positiveXLevels = [
+    [8, 20],
+    [6, 18],
+    [12, 12]
+  ] as const
+  for (const [lod, [left, right]] of positiveXLevels.entries()) {
+    read([1, 0, 0.25], [left, -0.75, 4, 1], 0.002, lod)
+    read([1, 0, -0.25], [right, -0.75, 4, 1], 0.002, lod)
+    for (const [direction, expected] of constantFaces) {
+      read(direction, expected, 0.002, lod)
+    }
+  }
+})
+
+it('environment bake: default sampling selects the generated level under minification', () => {
+  const f = fixture()
+  const read = cubeSampler(f, bakeCube(f, mipFixtureSource(f), 4))
+  read([1, 0, 0], [14, -0.75, 4, 1], 0.002)
+  read([1, 0, 0.25], [8, -0.75, 4, 1], 0.002)
+  // A unit change in z across a pixel spans two base texels on the +X face.
+  // At s = -0.25, level 1 blends 75% of 6 with 25% of 18.
+  read([1, 0, 0.25], [9, -0.75, 4, 1], 0.002, -1)
+})
+
+/**
+ * [DESIGN-WEIGHT:3][environment-base-face-orientation]
+ * 不从生产者视图矩阵生成预期值。每面中心和四个偏心点按 cube 采样约定给出，
+ * 三个通道分别标记 x、y、z，能发现交换面、翻转和面内旋转。
+ */
+it('environment bake: matches six face centers and asymmetric corner probes', () => {
+  const f = fixture()
+  const width = 120
+  const height = 60
+  const data = new Float32Array(width * height * 4)
+  for (let row = 0; row < height; row++) {
+    const latitude = ((row + 0.5) / height - 0.5) * Math.PI
+    for (let col = 0; col < width; col++) {
+      const longitude = ((col + 0.5) / width - 0.5) * 2 * Math.PI
+      data.set(
+        [
+          2 + Math.cos(latitude) * Math.cos(longitude),
+          Math.sin(latitude),
+          4 + Math.cos(latitude) * Math.sin(longitude),
+          1
+        ],
+        (row * width + col) * 4
+      )
+    }
+  }
+  const sample = bakeSampler(f, floatSource(f, width, height, data))
+  const orientations: readonly ((s: number, t: number) => Direction)[] = [
+    (s, t) => [1, -t, -s],
+    (s, t) => [-1, -t, s],
+    (s, t) => [s, 1, t],
+    (s, t) => [s, -1, -t],
+    (s, t) => [s, -t, 1],
+    (s, t) => [-s, -t, -1]
+  ]
+  for (const orient of orientations) {
+    for (const [s, t] of [
+      [0, 0],
+      [-0.5, -0.5],
+      [-0.5, 0.5],
+      [0.5, -0.5],
+      [0.5, 0.5]
+    ] as const) {
+      const direction = orient(s, t)
+      const length = Math.hypot(...direction)
+      const [x, y, z] = direction
+      sample(direction, [2 + x / length, y / length, 4 + z / length, 1], 0.006)
+    }
+  }
+})
+
+it('environment bake: blends both sides of the NPOT longitude seam', () => {
+  const f = fixture()
+  const width = 10
+  const height = 5
+  const data = new Float32Array(width * height * 4)
+  for (let row = 0; row < height; row++) {
+    data.set([8, 0, 0, 1], row * width * 4)
+  }
+  const sample = bakeSampler(f, floatSource(f, width, height, data))
+  const step = 1 / 32
+  const firstColumnOffset = (width * Math.atan(step)) / (2 * Math.PI)
+  sample([-1, 0, 0], [4, 0, 0, 1], 0.002)
+  sample([-1, 0, -step], [8 * (0.5 + firstColumnOffset), 0, 0, 1], 0.002)
+  sample([-1, 0, step], [8 * (0.5 - firstColumnOffset), 0, 0, 1], 0.002)
+})
+
+it('environment bake: maps actual EXR north and south rows to opposite faces', async () => {
+  const f = fixture()
+  const source = f.own(
+    await loadEnvironmentSource({
+      basePath: new URL('../../../../fixtures/environment/orientation.exr', import.meta.url).href,
+      extension: '.exr',
+      inputColorSpace: 'linear-srgb'
+    })
+  )
+  const sample = bakeSampler(f, source)
+  sample([0, 1, 0], [2, 0.75, 0.125, 1], 0.001)
+  sample([0, -1, 0], [4, -0.25, 0.5, 1], 0.001)
+})
+
+it.each(['2d', 'cube'] as const)(
+  'generated %s mip pixels and binding state survive real context restoration',
+  async (dimension) => {
+    const f = fixture()
+    const texture = f.own(
+      createRenderTexture({
+        label: 'test/mipmap-state',
+        production: 'generated-from-base',
+        descriptor: {
+          dimension,
+          width: 4,
+          height: 4,
+          mipLevelCount: 3,
+          storage: { format: 'rgba', type: 'uint8' },
+          colorSpace: 'linear'
+        },
+        defaultSampler: { minFilter: 'nearest', magFilter: 'nearest' }
+      })
+    )
+    const faces = [
+      'positive-x',
+      'negative-x',
+      'positive-y',
+      'negative-y',
+      'positive-z',
+      'negative-z'
+    ] as const
+    const outputs = (dimension === 'cube' ? faces : [faces[0]]).map((face) =>
+      f.own(
+        new RenderTarget(
+          {
+            colors: [
+              createTextureWriteView(
+                dimension === 'cube'
+                  ? { kind: 'cube-face', texture, face, mipLevel: 0 }
+                  : { kind: '2d', texture, mipLevel: 0 }
+              )
+            ]
+          },
+          { label: 'test/mipmap-base' }
+        )
+      )
+    )
+    const reader = f.material(
+      `#extension GL_EXT_shader_texture_lod : require
+      precision highp float;
+      uniform ${dimension === 'cube' ? 'samplerCube' : 'sampler2D'} uMap;
+      void main() {
+        gl_FragColor = ${
+          dimension === 'cube'
+            ? 'textureCubeLodEXT(uMap, vec3(1.0, 0.0, 0.0), 2.0)'
+            : 'texture2DLodEXT(uMap, vec2(0.5), 2.0)'
+        };
+      }`,
+      true
+    )
+    reader.setParameter('uMap', {
+      type: dimension === 'cube' ? 'cubeTexture' : 'texture2D',
+      value: createTextureSamplingBinding(texture, {
+        minFilter: 'nearest-mipmap-nearest',
+        magFilter: 'nearest'
+      })
+    })
+    for (let round = 0; round < 2; round++) {
+      for (const target of outputs) f.produce(target)
+      const gl = f.gl,
+        target = dimension === 'cube' ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D
+      const binding = dimension === 'cube' ? gl.TEXTURE_BINDING_CUBE_MAP : gl.TEXTURE_BINDING_2D
+      const previous = requireNonNull(gl.createTexture(), () => new Error('texture required'))
+      gl.activeTexture(gl.TEXTURE0 + 3)
+      gl.bindTexture(target, previous)
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 8)
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
+      const errors = vi.spyOn(gl, 'getError'),
+        unpack = vi.spyOn(gl, 'pixelStorei')
+      try {
+        f.backend.generateMipmaps(texture)
+        expect(errors).toHaveBeenCalledTimes(5)
+        expect(unpack).not.toHaveBeenCalled()
+        expect(gl.getParameter(gl.ACTIVE_TEXTURE)).toBe(gl.TEXTURE0 + 3)
+        expect(gl.getParameter(binding)).toBe(previous)
+        expect(gl.getParameter(gl.UNPACK_ALIGNMENT)).toBe(8)
+        expect(gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL)).toBe(true)
+        expect(gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL)).toBe(true)
+        expect(gl.getParameter(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL)).toBe(gl.NONE)
+      } finally {
+        errors.mockRestore()
+        unpack.mockRestore()
+        gl.deleteTexture(previous)
+      }
+      f.consume(reader, () => {
+        const pixel = readPixel(gl, 16, 16)
+        for (let i = 0; i < 3; i++) expect(Math.abs(pixel[i]! - 128)).toBeLessThanOrEqual(1)
+        expect(pixel[3]).toBe(255)
+        expect(gl.getError()).toBe(gl.NO_ERROR)
+      })
+      if (round === 0) {
+        const extension = requireNonNull(
+          gl.getExtension('WEBGL_lose_context'),
+          () => new Error('context loss extension required')
+        )
+        const epoch = f.backend.resourceEpoch
+        await triggerAndWait(f.canvas, 'webglcontextlost', () => extension.loseContext())
+        expect(() => f.backend.generateMipmaps(texture)).toThrow()
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
+        await triggerAndWait(f.canvas, 'webglcontextrestored', () => extension.restoreContext())
+        expect(f.backend.ready).toBe(true)
+        expect(f.backend.resourceEpoch).not.toBe(epoch)
+      }
+    }
+  },
+  15000
+)

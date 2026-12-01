@@ -12,7 +12,7 @@ precision highp float;
 // 输出像素 = Σ envmap(L) · NdotL / Σ NdotL
 // =====================================================================
 
-uniform samplerCube uSrcCubemap;
+uniform highp samplerCube uSrcCubemap;
 uniform float uRoughness; // 当前 mip 对应的 roughness ∈ [0, 1]
 uniform int uSampleCount; // GGX 重要性采样次数
 uniform float uFireflyClamp; // HDR 单像素亮度上限；-1 = 禁用；推荐 20（晴天）/40（弱光场景）
