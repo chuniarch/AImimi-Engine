@@ -93,14 +93,70 @@ describe('prepareFFTOceanLayer', () => {
       randomCallCount += 1
 
       // sqrt(-2 * ln(exp(-0.5))) = 1
-      // cos(2π * 1) = 1
-      return isBoxMullerRadiusInput ? Math.exp(-0.5) : 1
+      // cos(2π * 0.5) = -1；0.5 属于 Math.random 合法的 [0,1)。
+      return isBoxMullerRadiusInput ? Math.exp(-0.5) : 0.5
     })
 
     const prepared = prepareFFTOceanLayer(createPreparationInput(2), CONSTANT_SPECTRUM)
 
-    // spectrum=1、amplitude=2、Gaussian=1：
-    // h0 的实部 = 2 / sqrt(2) = sqrt(2)
-    expect(prepared.initialSpectrum.getH0().getReal(0, 1)).toBeCloseTo(Math.SQRT2, 5)
+    // spectrum=1、amplitude=2、Gaussian=-1：
+    // h0 的实部 = -2 / sqrt(2) = -sqrt(2)
+    expect(prepared.initialSpectrum.getH0().getReal(0, 1)).toBeCloseTo(-Math.SQRT2, 5)
+  })
+
+  /**
+   * @remarks
+   * [DESIGN-WEIGHT:3][fft-spectrum-random-injection]
+   * 防止装配函数接受回调却忘记传给 InitialSpectrum，导致 seed 在入口失效。
+   */
+  it('将调用者的随机源原样传入，不回退到全局 Math.random', () => {
+    const globalRandom = vi.spyOn(Math, 'random').mockReturnValue(0.25)
+    const random = vi.fn(() => 0.5)
+    const prepared = prepareFFTOceanLayer(createPreparationInput(), CONSTANT_SPECTRUM, random)
+    expect(random).toHaveBeenCalledTimes(12)
+    expect(globalRandom).not.toHaveBeenCalled()
+    expect(prepared.initialSpectrum.getH0().getReal(0, 1)).toBeCloseTo(-Math.sqrt(Math.log(2)), 6)
+  })
+
+  /**
+   * @remarks
+   * [DESIGN-WEIGHT:3][fft-spectrum-random-injection]
+   * 只有省略参数或传入 undefined 才使用默认随机源。
+   * 防止装配层用 random ?? Math.random 掩盖显式传入的非法 null。
+   */
+  it('显式非法随机源不能被装配层替换为全局随机源', () => {
+    const globalRandom = vi.spyOn(Math, 'random').mockReturnValue(0.25)
+
+    expect(() =>
+      prepareFFTOceanLayer(
+        createPreparationInput(),
+        CONSTANT_SPECTRUM,
+        null as unknown as () => number
+      )
+    ).toThrow(TypeError)
+    expect(globalRandom).not.toHaveBeenCalled()
+  })
+
+  /**
+   * @remarks
+   * [DESIGN-WEIGHT:3][fft-spectrum-random-injection]
+   * 随机源失效时必须让装配失败，不能吞掉异常并重新生成另一片海面。
+   * 检查错误对象身份，防止包装或替换错误导致上层丢失原始诊断信息。
+   */
+  it('随机源抛错时保留同一个错误对象，不静默回退', () => {
+    const globalRandom = vi.spyOn(Math, 'random').mockReturnValue(0.25)
+    const failure = new Error('random source unavailable')
+    let caught: unknown
+
+    try {
+      prepareFFTOceanLayer(createPreparationInput(), CONSTANT_SPECTRUM, () => {
+        throw failure
+      })
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught).toBe(failure)
+    expect(globalRandom).not.toHaveBeenCalled()
   })
 })

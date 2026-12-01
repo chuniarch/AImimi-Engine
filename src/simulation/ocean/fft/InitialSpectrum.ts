@@ -15,6 +15,7 @@ export class InitialSpectrum {
   private readonly h0Conj: ComplexBuffer
   private readonly N: number
   private readonly L: number
+  private readonly random: () => number = Math.random
 
   constructor(
     // params: OceanParams,
@@ -22,8 +23,11 @@ export class InitialSpectrum {
     grid: FFTGridConfig,
     config: InitialSpectrumConfig,
     context: SpectrumEvaluationContext,
-    spectrum: Spectrum
+    spectrum: Spectrum,
+    random: () => number = Math.random
   ) {
+    if (typeof random !== 'function') throw new TypeError('random must be a function')
+    this.random = random
     // this.N = params.fftResolution
     // this.L = params.size
     this.N = grid.fftResolution
@@ -90,8 +94,8 @@ export class InitialSpectrum {
 
         const factor = h0Mag / Math.sqrt(2)
 
-        const xi_r = InitialSpectrum.gaussianRandom()
-        const xi_i = InitialSpectrum.gaussianRandom()
+        const xi_r = this.gaussianRandom()
+        const xi_i = this.gaussianRandom()
 
         const isNyquist =
           (n === 0 && m === half) || (n === half && m === 0) || (n === half && m === half)
@@ -131,11 +135,22 @@ export class InitialSpectrum {
     return (2 * Math.PI * n) / this.L
   }
 
-  private static gaussianRandom(): number {
-    let u1 = 0
-    let u2 = 0
-    while (u1 === 0) u1 = Math.random()
-    while (u2 === 0) u2 = Math.random()
+  /** 每个 Box–Muller 输入都有独立预算，保留旧路径对零的重试顺序。 */
+  private positiveUniform(): number {
+    const random = this.random
+    for (let attempt = 0; attempt < 128; attempt++) {
+      const value = random()
+      if (!Number.isFinite(value) || value < 0 || value >= 1) {
+        throw new RangeError('random must return a finite number in [0, 1)')
+      }
+      if (value > 0) return value
+    }
+    throw new RangeError('random returned zero on 128 consecutive attempts')
+  }
+
+  private gaussianRandom(): number {
+    const u1 = this.positiveUniform()
+    const u2 = this.positiveUniform()
     return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2)
   }
 

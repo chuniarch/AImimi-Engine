@@ -35,13 +35,20 @@ import { FFTOceanLayerPreparationInput } from './types/FFTOceanLayerPreparationI
  */
 export function prepareFFTOceanLayer(
   input: FFTOceanLayerPreparationInput,
-  spectrum: Spectrum
+  spectrum: Spectrum,
+  random?: () => number
 ): PreparedFFTOceanLayer {
   const { context, evolutionConfig, initialSpectrumConfig, runtimeConfig } = input
 
   return {
     evolutionConfig,
     runtimeConfig,
-    initialSpectrum: new InitialSpectrum(evolutionConfig, initialSpectrumConfig, context, spectrum)
+    initialSpectrum: new InitialSpectrum(
+      evolutionConfig,
+      initialSpectrumConfig,
+      context,
+      spectrum,
+      random
+    )
   }
 }
