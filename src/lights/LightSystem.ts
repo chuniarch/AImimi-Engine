@@ -162,7 +162,7 @@ export class LightSystem {
       },
       uShadowMap: { type: UniformType.TEXTURE_2D, value: null },
       uLightVP: { type: UniformType.MATRIX_4FV, value: mat4.create() },
-      // 新增：shadow 参数
+      // 阴影参数
       uShadowMapSize: { type: UniformType.ONE_F, value: 2048 },
       uFrustumSize: { type: UniformType.ONE_F, value: 200 },
       uLightNearPlane: { type: UniformType.ONE_F, value: 0.1 },

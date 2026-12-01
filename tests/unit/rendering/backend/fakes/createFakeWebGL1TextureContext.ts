@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 
 /**
- * Task 13 的 GL 协议替身，不是 GPU 模拟器。
+ * 记录纹理上传和帧缓冲绑定的 WebGL 测试替身。
  *
  * @remarks
  * 保存每个 texture unit 的绑定以及 FBO 的 draw-buffers 状态。

@@ -487,7 +487,7 @@ describe('ShadowMapPass owned material cleanup progress', () => {
   })
 })
 
-it('C5 rejects shadow publication if the epoch changes during scope exit', () => {
+it('rejects shadow publication if the epoch changes during scope exit', () => {
   const f = fixture()
   f.backend.onLeave = () => {
     f.backend.ready = false
@@ -496,7 +496,7 @@ it('C5 rejects shadow publication if the epoch changes during scope exit', () =>
   expect(() => f.pass.execute(f.build())).toThrow(InvalidDirectionalShadowError)
   expect(matrix(f.shadow)).toEqual(Array(16).fill(0))
 })
-it('C5 validates the shadow immediately before a receiver samples its block', () => {
+it('validates the shadow immediately before a receiver samples its block', () => {
   const f = fixture()
   const context = f.build()
   f.pass.execute(context)
@@ -519,7 +519,7 @@ it('C5 validates the shadow immediately before a receiver samples its block', ()
 })
 
 it.each(['frame', 'revision', 'block'] as const)(
-  'C5 disables shadow sampling when the published %s changes',
+  'disables shadow sampling when the published %s changes',
   (change) => {
     const f = fixture()
     const frame = f.build()

@@ -2,7 +2,7 @@ import { MacGrid3D } from './MacGrid3D'
 import { InvalidParticleToGridError } from './errors/InvalidParticleToGridError'
 
 /**
- * [新增 F4] P2G 所需的最小粒子数值视图，直接接受 F2 的 ParticleKinematicsBatch。
+ * P2G 所需的最小粒子数值视图，可直接读取 ParticlePool.readKinematics() 返回的 ParticleKinematicsBatch。
  * 不读取 ID、slot、显示颜色或发布版本；不分配第二套粒子身份。
  */
 export interface P2GParticleData {
@@ -15,7 +15,7 @@ export interface P2GParticleData {
 }
 
 /**
- * [新增 F4] 对应一类 MAC 面的本次传输诊断。
+ * 对应一类 MAC 面的本次传输诊断。
  * [DESIGN-WEIGHT:3][p2g-zero-versus-unknown]
  * @remarks
  * valid=1 表示权重和大于零，与速度是否为零无关；不是 solid/fluid/air 分类。
@@ -54,7 +54,7 @@ function clear(work: FaceAccumulator): void {
 }
 
 /**
- * [新增 F4] 向某一种面阵列的至多八个邻居累加一个速度分量。
+ * 向某一种面阵列的至多八个邻居累加一个速度分量。
  * @param gx 已减去该分量半格偏移的 x 坐标，单位为格长；gy/gz 同理。
  * @param sx 当前面数组的 x 尺寸；sy/sz 同理，不一定等于格子数。
  * @param velocity 当前粒子的一个速度标量，不是整个 xyz 向量。
@@ -152,7 +152,7 @@ function requireParticles(input: P2GParticleData, grid: MacGrid3D): P2GParticleD
 }
 
 /**
- * [新增 F4] 等质量粒子的三维线性 P2G；组合固定 MacGrid3D，不拥有 ParticlePool。
+ * 等质量粒子的三维线性 P2G；组合固定 MacGrid3D，不拥有 ParticlePool。
  * [DESIGN-WEIGHT:3][p2g-transfer-boundary]
  * @remarks
  * transfer 只写 grid.u/v/w 与本对象工作区，不改变粒子、不 commit、不 publish、不 draw。

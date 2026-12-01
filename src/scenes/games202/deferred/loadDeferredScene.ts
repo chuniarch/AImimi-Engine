@@ -31,7 +31,7 @@ export interface DeferredSceneSession {
  *
  * [DESIGN-WEIGHT:3][deferred-entry-cleanup-progress]
  * 候选清理按 Pass → Scene 顺序尝试，保留失败步骤供下次显式 dispose。
- * 这只保留本入口的任务，不保证底层 Resource 的失败清理可重试；该能力属于 C0。
+ * 本入口记录哪些 Pass 和 Scene 需要重试。每个 Resource 自己跟踪其内部的清理进度。
  */
 export function loadDeferredScene(
   host: DeferredSceneHost,

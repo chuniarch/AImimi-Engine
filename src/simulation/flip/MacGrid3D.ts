@@ -1,11 +1,11 @@
 import { InvalidMacGridError } from './errors/InvalidMacGridError'
 
-/** [新增 F3] 同一仿真坐标系中的物理位置，单位 m；不是整数数组地址。 */
+/** 同一仿真坐标系中的物理位置，单位 m；不是整数数组地址。 */
 export type GridPoint3D = readonly [x: number, y: number, z: number]
-/** [新增 F3] 离散格子/采样点坐标；实际合法范围由对应的 index 方法验证。 */
+/** 离散格子/采样点坐标；实际合法范围由对应的 index 方法验证。 */
 export type GridIndex3D = readonly [i: number, j: number, k: number]
 
-/** [新增 F3] 固定的、轴对齐、均匀立方格配置。旋转由外层坐标转换处理。 */
+/** 固定的、轴对齐、均匀立方格配置。旋转由外层坐标转换处理。 */
 export interface MacGrid3DOptions {
   /** x/y/z 方向的格子数，不是面数或粒子容量；均须为正安全整数。 */
   readonly nx: number
@@ -43,7 +43,7 @@ function requireIndex(value: number, size: number, field: string): void {
 }
 
 /**
- * [新增 F3] 三维 MAC 面速度存储与坐标/地址转换，供 CPU FLIP 求解器拥有。
+ * 三维 MAC 面速度存储与坐标/地址转换，供 CPU FLIP 求解器拥有。
  * [DESIGN-WEIGHT:3][mac-staggered-layout]
  *
  * @remarks

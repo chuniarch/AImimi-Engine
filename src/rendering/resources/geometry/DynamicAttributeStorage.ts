@@ -2,7 +2,7 @@ import { InvalidGeometryError } from '@/rendering/core/errors'
 import { VertexAttribute, type VertexAttributeData } from '../VertexAttribute'
 
 /**
- * [新增 P1-storage] Geometry 私有拥有的可写存储，不是粒子系统，也不独立拥有 GPU 资源。
+ * Geometry 私有拥有的可写存储，不是粒子系统，也不独立拥有 GPU 资源。
  * [DESIGN-WEIGHT:3][geometry-owned-dynamic-storage]
  *
  * 外部只能经 Geometry.publish 修改它，不能拿到内部 TypedArray。

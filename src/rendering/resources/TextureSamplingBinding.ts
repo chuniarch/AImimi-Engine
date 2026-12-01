@@ -17,7 +17,7 @@ export interface TextureSamplingBinding {
  * 创建采样请求，不复制纹理、不retain、不分配GPU存储。
  * [DESIGN-WEIGHT:3][texture-sampling-borrowing]
  * overrides仅作用于本wrapper；默认sampler和其他消费者不变。
- * 设备过滤能力、同draw采样冲突及feedback留给C4。
+ * WebGL 后端在绘制前检查设备的过滤能力、同一纹理的采样器冲突，以及读写同一附件的反馈风险。
  */
 export function createTextureSamplingBinding(
   texture: TextureResource,

@@ -232,8 +232,7 @@ export class WebGL1State {
    * 调用者应在切换前捕获快照，把目标解析、绑定和绘制放进 try，
    * 再在 finally 中调用本方法。这样普通绘制异常也会经过绑定恢复。
    * 本方法自身不捕获快照、不执行绘制，也不会自动建立这个 try/finally 作用域。
-   * 当前单元测试演示了这种调用；正式 Backend 编排属于 Task 15 的
-   * RenderBackend.withRenderSurface 实现，不是本 State 已接入的生产调用链。
+   * WebGL1Backend.withRenderSurface 通过 WebGL1SurfaceScope 调用此方法恢复入口状态。
    *
    * 如果进入 finally 时 context 已经 lost，旧 GPU handles 已失效，
    * 无法靠重新 bindFramebuffer 完成恢复。此时仅调用 invalidate 遗忘本地缓存，

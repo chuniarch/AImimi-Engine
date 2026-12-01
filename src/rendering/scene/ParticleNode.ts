@@ -9,7 +9,7 @@ import type { ViewState } from '@/rendering/frame/ViewState'
 import type { Mat4Tuple } from '@/rendering/core/math/tuples'
 
 /**
- * [新增 P2-node] 可见粒子节点；继承树与 Transform，但不继承 Mesh 的表面/投影语义。
+ * 可见粒子节点；继承树与 Transform，但不继承 Mesh 的表面/投影语义。
  * [DESIGN-WEIGHT:3][particle-node-pass-classification]
  *
  * Builder 放进独立 particles 队列，因此不会意外进入 Shadow/GBuffer 的 Mesh 循环。
@@ -18,6 +18,7 @@ import type { Mat4Tuple } from '@/rendering/core/math/tuples'
  */
 export class ParticleNode extends SceneNode {
   public readonly resources: ParticleRenderResources
+
   constructor(source: CpuParticleSource, display: ParticleDisplayOptions) {
     super()
     this.resources = new ParticleRenderResources(source, display)

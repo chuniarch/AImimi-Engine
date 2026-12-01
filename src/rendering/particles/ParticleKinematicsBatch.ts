@@ -1,5 +1,5 @@
 /**
- * [新增 F2] 一次从 ParticlePool 读出的、可修改数值的运动状态工作副本。
+ * 一次从 ParticlePool 读出的、可修改数值的运动状态工作副本。
  * [DESIGN-WEIGHT:3][particle-batch-row-versus-slot]
  *
  * @remarks

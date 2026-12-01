@@ -2,7 +2,7 @@ import { ShaderModule } from '@/rendering/resources/ShaderModule'
 import { Material } from '@/rendering/resources/Material'
 
 /**
- * [新增 P1-point-material] 不透明、固定像素大小的圆点材质，用于观察粒子位置与颜色。
+ * 不透明、固定像素大小的圆点材质，用于观察粒子位置与颜色。
  * [DESIGN-WEIGHT:2][point-visualization-versus-water-surface]
  *
  * 位置由 Geometry 提供，尺寸由 Material 提供；两者都不负责仿真。

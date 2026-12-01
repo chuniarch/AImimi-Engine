@@ -2,7 +2,7 @@ import type { RenderPass } from './RenderPass'
 import type { RenderPassContext } from './RenderPassContext'
 
 /**
- * [新增 P2-pass] 消费 Builder 准备好的粒子队列；在 ForwardPass 后使用原颜色/深度，不清屏。
+ * 消费 Builder 准备好的粒子队列；在 ForwardPass 后使用原颜色/深度，不清屏。
  * [DESIGN-WEIGHT:3][particle-pass-depth-and-order]
  *
  * points 先写深度，透明 billboard 后绘制且不写深度。仿真与排序均不在 Pass 中执行。

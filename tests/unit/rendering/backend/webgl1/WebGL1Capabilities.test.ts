@@ -156,7 +156,7 @@ describe('WebGL1Capabilities', () => {
 })
 
 /** [DESIGN-WEIGHT:3][texture-write-view-subresource] */
-describe('C3 FBO mip capability', () => {
+describe('Framebuffer mip-level capability', () => {
   it('G04: 非零 mip 能力独立于 float 三项，并在新探测中更新', () => {
     const fake = createFakeWebGL1Context()
     const mip = {}

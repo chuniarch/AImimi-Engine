@@ -41,6 +41,7 @@ export class StockhamIFFT2D extends Resource {
   private material?: Material
   private running = false
   private completed: { backend: RenderBackend; epoch: object } | null = null
+
   constructor(options: StockhamIFFT2DOptions) {
     super()
     if (!options || typeof options !== 'object' || Array.isArray(options))

@@ -25,13 +25,12 @@ function copyArray(
 }
 
 /**
- * [新增 P2-source] CPU 状态发布入口，同时适配人工数据、轨迹、可选粒子池与外部求解器。
+ * 发布 CPU 粒子快照，数据可来自手工输入、轨迹、粒子池或外部求解器。
  * [DESIGN-WEIGHT:3][particle-publication-owner]
  *
- * 本资源拥有一份已验证的 CPU 快照，不拥有生产者、不计算运动、不调用 WebGL。
- * 所有数组先复制/验证，最后一次替换 snapshot，失败不留下半帧。
- * copySnapshot 是 CPU→CPU，正常流程没有 GPU 读回。Worker 必须先完成消息/共享内存同步。
- * 首版全状态发布成本 O(capacity)；后续可以加有界补丁，但不能取消事务和借用期约定。
+ * publish 先复制并校验输入，全部成功后才替换快照。校验失败时，读者仍能取得上一次发布的数据。
+ * 生产者负责推进仿真。若数据来自 Worker，调用方须在发布前完成消息传递或共享内存同步。
+ * 每次完整发布的成本为 O(capacity)。copySnapshot 在 CPU 内复制位置、颜色和半径数组。
  */
 export class CpuParticleSource extends Resource {
   protected readonly resourceType = 'CpuParticleSource'

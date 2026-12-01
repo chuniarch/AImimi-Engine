@@ -19,8 +19,7 @@ import type { HW2SceneBuildResult } from '@/scenes/games202/hw2/createHW2Scene'
 import type { HW2ScenePreset } from '@/scenes/games202/hw2/types/HW2ScenePreset'
 
 /**
- * C0 保留 Scene → Resource → 原始 listener 失败的两层诊断，不能用宽松 toThrow
- * 取代原始 cause 身份/类型断言；场景交接和安装语义仍由下面各用例独立检查。
+ * 场景清理会依次包装 Resource 和释放监听器的错误。测试沿两层 cause 检查原始错误的身份和类型。
  */
 function readCleanupListenerCause(cause: unknown): unknown {
   expect(cause).toBeInstanceOf(CleanupFailureError)

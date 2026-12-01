@@ -72,7 +72,7 @@ const BUILT_IN_UNIFORM_SEMANTICS = [
   'normalMatrix',
   'worldNormalMatrix',
   'cameraPosition',
-  // [新增 P1-point-size] 明确的固定点尺寸入口，与普通参数保持唯一来源。
+  // 明确的固定点尺寸入口，与普通参数保持唯一来源。
   'pointSizePixels'
 ] as const
 

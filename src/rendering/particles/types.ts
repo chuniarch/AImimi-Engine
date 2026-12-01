@@ -1,4 +1,4 @@
-/** [新增 P2-source] CPU 来源的一次完整发布。GPU 纹理来源在 P3 独立实现，不伪造 CPU 位置。 */
+/** CPU 粒子来源的一次完整发布，包含位置、活跃槽位和采样时间。 */
 export interface CpuParticlePublication {
   /** 固定容量 × 3，槽位顺序的 xyz；一世界单位为一米。仅活跃槽需有效，返回后可复用原数组。 */
   readonly positions: Float32Array

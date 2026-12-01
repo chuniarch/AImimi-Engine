@@ -116,6 +116,7 @@ export class RenderTarget extends Resource {
   private revisionValue = 0
   /** 拒绝由输入getter造成的同步替换重入；不与Resource清理状态混用。 */
   private replacing = false
+
   constructor(attachments: RenderTargetAttachments, options: RenderTargetOptions) {
     super()
     const input = textureRecord(options, 'options', error)

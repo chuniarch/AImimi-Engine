@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 
 /**
- * 只模拟 Task 10 使用的 WebGL 协议，不模拟 GPU 执行或驱动错误。
+ * 为设备能力查询和状态缓存测试记录 WebGL 调用与绑定。
  *
  * @remarks
  * [DESIGN-WEIGHT:2][fake-webgl-state-versus-gpu]

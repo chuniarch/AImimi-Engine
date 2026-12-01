@@ -230,38 +230,25 @@ export class Mesh {
   // ============================================================
 
   /**
-   * ★修改：方法名与签名保持不变（现有 10 处调用点无需改动），语义升级为
-   *        「为这个 program 预先录制一份 VAO」。
-   *
-   * 原实现：this.locationCache.clear() 之后重填 —— 所以对同一个 Mesh 连续用不同
-   *        shader 调用时，只有最后一次的结果留得下来（v3 的三连调用就是这样）。
-   * 新实现：每个 program 各存各的，互不覆盖。
-   *
-   * 不调用也行，bind() 会在首次遇到新 program 时自动录制；
-   * 建议在加载阶段调用，避免第一帧多花那几十微秒。
+   * 为这个 Mesh 和 shader.program 预先录制 VAO。每个 program 独立缓存自己的属性位置。
+   * 这一步可以放在加载阶段，也可以等 bind() 首次使用该 program 时完成。
    */
   cacheAttriLocations(shader: Shader): void {
     this.ensureVAO(shader)
   }
 
   /**
-   * ★修改：签名 bind(gl) → bind(shader)。
+   * 绑定这个 Mesh 为指定 program 录制的 VAO。
    *
-   * 原实现每帧对全局唯一的默认 VAO 执行 N 次 bindBuffer + N 次 vertexAttribPointer +
-   * N 次 enableVertexAttribArray，且只 enable 从不 disable —— 这是黑屏 bug 的根源。
-   *
-   * 新实现只做一件事：把这个 (Mesh, program) 的 VAO 设为当前 VAO。
-   *
-   * @param shader 必须与随后 useProgram 生效的那个一致。
-   *               原实现无法保证这一点：ShadowPass 用 shadowShader 绘制，
-   *               却使用按 directLightShader 缓存的 location（碰巧都是 0 才没出事）。
+   * @param shader 随后用于绘制的 shader。阴影和光照 program 的顶点属性位置可能不同，
+   *               因此每个 Pass 都必须传入自己实际使用的 shader。
    */
   bind(shader: Shader): void {
     this.vaoExt.bindVertexArrayOES(this.ensureVAO(shader))
   }
 
   /**
-   * ★新增：解绑，回到默认 VAO。建议每次 draw 之后调用。
+   * 解绑并回到默认 VAO。建议每次 draw 之后调用。
    *
    * 代价是一次 GL 调用，收益是：那些绕过 Mesh 直接操作槽位的代码
    * （drawCube.ts / convertHDRToCubeMap.ts / FFTProcessor.ts）
@@ -271,7 +258,7 @@ export class Mesh {
     this.vaoExt.bindVertexArrayOES(null)
   }
 
-  /** ★新增：取出（必要时录制）该 program 的 VAO */
+  /** 返回该 program 的 VAO，首次使用时录制。 */
   private ensureVAO(shader: Shader): WebGLVertexArrayObjectOES {
     const existing = this.vaos.get(shader.program)
     if (existing) return existing
@@ -279,7 +266,7 @@ export class Mesh {
   }
 
   /**
-   * ★新增：录制 VAO。
+   * 录制指定 program 的顶点输入状态。
    *
    * bindVertexArrayOES(vao) 之后发出的 vertexAttribPointer / enableVertexAttribArray /
    * 绑 ELEMENT_ARRAY_BUFFER，全部只写进这个 vao，对默认 VAO 和其它 VAO 零影响。
@@ -513,17 +500,15 @@ export class Mesh {
     return matrix
   }
 
-  // 修改 translate
   setTranslation(x: number, y: number, z: number): void {
     this._transform.setTranslation([x, y, z])
   }
 
-  // 修改 scale
   setScale(x: number, y: number, z: number): void {
     this._transform.setScale([x, y, z])
   }
 
-  // 修改 rotate（弧度）
+  // 三个分量的单位均为弧度。
   setRotation(x: number, y: number, z: number): void {
     this._transform.setRotation([x, y, z])
   }
@@ -559,10 +544,7 @@ export class Mesh {
   /** 清理 */
   dispose() {
     const gl = this.gl
-    // ★新增 —— 顺序至关重要：
-    //   VAO 删掉之后，就不存在任何「还引用着这些 buffer 的顶点属性状态」，
-    //   下面的 deleteBuffer 便不可能再在别人的状态里留下 enabled + null 的空洞。
-    //   旧实现的黑屏 bug 正是死在这一步（buffer 删了，别人的 enabled 还开着）。
+    // 先删除本 Mesh 的所有 VAO，再释放它们引用的顶点和索引缓冲。
     this.invalidateVAOs()
 
     /**

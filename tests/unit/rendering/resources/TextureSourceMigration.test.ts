@@ -25,7 +25,7 @@ function faces(image: TextureImageSource): CubeFaces<TextureImageSource> {
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('C1 source migration compatibility', () => {
+describe('Texture source migration compatibility', () => {
   it('data与cube共享TextureResource祖先，布局从已复制source推导', () => {
     const pixels = new Uint8Array(16).fill(2)
     const texture = new DataTexture2D({

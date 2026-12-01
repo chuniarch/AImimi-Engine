@@ -62,7 +62,7 @@ describe('WebGL1ResourceGeneration', () => {
 })
 
 /** [DESIGN-WEIGHT:3][texture-upload-state-scope] */
-describe('C3 upload state recovery', () => {
+describe('Texture upload state recovery', () => {
   function setupUpload() {
     const fake = createFakeWebGL1StorageContext()
     const gl = fake.gl

@@ -142,7 +142,7 @@ export function copyTextureSamplingSource(
 /**
  * 本次消费才得到固定的{texture,sampler}；下一次消费slot仍需重新调用。
  * [DESIGN-WEIGHT:3][active-slot-versus-fixed-texture-binding]
- * 此函数不创建GPU表示、不检查设备能力或画面完成状态；这些由C3/C4和生产者负责。
+ * 后端负责分配 GPU 存储并检查设备能力。纹理内容何时可用，由生产者决定。
  */
 export function resolveTextureSamplingSource(
   value: unknown,

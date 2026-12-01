@@ -123,7 +123,7 @@ export class RenderListBuilder {
       if (node instanceof Light) {
         throw new InvalidRenderViewError('light', 'unsupported light type: ' + node.debugLabel)
       }
-      // [新增 P2-extraction] 只派生绘制数据，不推进粒子时间；发生在整帧读取锁之前。
+      // 只派生绘制数据，不推进粒子时间；发生在整帧读取锁之前。
       if (node instanceof ParticleNode) {
         node.copyWorldMatrixTo(scratch)
         particles.push(node.prepare(viewState, copyMat4Snapshot(scratch, 'particle.worldMatrix')))
@@ -149,7 +149,7 @@ export class RenderListBuilder {
 
     return Object.freeze({
       viewState,
-      // [新增 P2-order] 诊断点先写深度；透明批次按中心深度排序，批次穿插限制见提案。
+      // 诊断点先写深度。透明批次按中心深度从远到近绘制，相互穿插的批次仍按整批排序。
       renderList: new RenderList(
         background,
         opaque,

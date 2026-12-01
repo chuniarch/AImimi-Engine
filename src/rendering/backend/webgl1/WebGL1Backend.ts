@@ -38,7 +38,7 @@ interface Generation {
   readonly resources: WebGL1ResourceManager
   readonly uniforms: WebGL1Uniforms
   readonly scope: WebGL1SurfaceScope
-  /** [新增 P1-point-size] 每代查询一次，恢复后重新检测；不会拖慢三角形路径。 */
+  /** 每代查询一次，恢复后重新检测；不会拖慢三角形路径。 */
   pointSizeRange: readonly [number, number] | null
   valid: boolean
 }
@@ -267,7 +267,7 @@ export class WebGL1Backend implements RenderBackend {
     }
 
     const { geometry, material } = submission.item
-    // [新增 P1-range] 空范围不分配资源、不发 GL draw；ForwardPass 的 clear 仍执行。
+    // 空范围不分配资源、不发 GL draw；ForwardPass 的 clear 仍执行。
     geometry.assertUsable()
     material.assertUsable()
     if (geometry.drawCount === 0) return
@@ -316,7 +316,7 @@ export class WebGL1Backend implements RenderBackend {
         buffers.primitiveMode,
         buffers.drawCount,
         buffers.indexType,
-        // [修改 P1-index-range] 按实际 GPU 类型换算；Uint32 降成 Uint16 后必须乘 2。
+        // 按实际 GPU 类型换算；Uint32 降成 Uint16 后必须乘 2。
         buffers.drawFirst *
           (buffers.indexType === generation.commands.UNSIGNED_BYTE
             ? 1
@@ -333,7 +333,7 @@ export class WebGL1Backend implements RenderBackend {
   }
 
   /**
-   * [新增 P1-point-size] 将像素尺寸承诺落到设备能力上。
+   * 将像素尺寸承诺落到设备能力上。
    * [DESIGN-WEIGHT:3][point-size-device-contract]
    *
    * 尺寸大于设备上限时明确报错；billboard 是后续显式绘制方案，不静默改变本次几何。
@@ -498,7 +498,7 @@ export class WebGL1Backend implements RenderBackend {
       gl.disable(capability)
     }
 
-    // [修改 P2-blend] 不能只在 shader 写 alpha：显式设置合成方程与因子，并在普通 draw 关闭。
+    // 不能只在 shader 写 alpha：显式设置合成方程与因子，并在普通 draw 关闭。
     // ONE 对应已预乘的源 RGB；alpha 使用相同覆盖公式，不将源 alpha 再平方。
     if (material.state.blend === 'premultiplied-alpha') {
       gl.enable(gl.BLEND)

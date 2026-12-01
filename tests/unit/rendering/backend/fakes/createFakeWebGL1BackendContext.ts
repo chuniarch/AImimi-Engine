@@ -3,7 +3,7 @@ import { createFakeWebGL1TextureContext } from './createFakeWebGL1TextureContext
 import { createFakeWebGL1VertexInputContext } from './createFakeWebGL1VertexInputContext'
 
 /**
- * Task 15 的受控 WebGL1 协议替身。
+ * 供 WebGL1Backend 测试控制状态和注入错误的上下文。
  *
  * @remarks
  * [DESIGN-WEIGHT:2][fake-webgl-state-versus-gpu]

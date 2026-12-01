@@ -24,7 +24,7 @@ function options() {
 }
 afterEach(() => vi.restoreAllMocks())
 
-describe('C2 owned target bundle', () => {
+describe('RenderTargetBundle attachment ownership', () => {
   /** 捕获长度后按索引验证每项，不能让迭代长度变化跳过后面的非法配置。 */
   it('颜色配置长度变化不能跳过非法候选项', () => {
     let reads = 0

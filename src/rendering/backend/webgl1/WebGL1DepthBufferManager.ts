@@ -49,7 +49,7 @@ interface Entry {
  * @remarks
  * [DESIGN-WEIGHT:3][depth-buffer-owned-storage]
  * 同一对象只分配一次，不以 label 合并，不操作 texture，不隐式 resize。
- * 分配前登记候选和 C0 listener；失败后保留 handle、订阅及已完成的依赖步骤。
+ * 分配前登记候选记录并订阅资源释放事件。失败后保留句柄、订阅和已完成的清理步骤。
  * Manager 只释放 GPU 表示，不 dispose CPU、不增加 Scene 引用数。
  */
 export class WebGL1DepthBufferManager {
@@ -192,7 +192,7 @@ export class WebGL1DepthBufferManager {
    * 先清依赖再删除 RBO；成功步骤不重放，失败保留责任等待显式重试。
    * @remarks
    * [DESIGN-WEIGHT:3][cleanup-dependency-barrier]
-   * 忙碌时先标 retiring 再抛未完成，不能让创建继续发布或 C0 提前 complete。
+   * 操作尚在进行时，先将记录标为 retiring 再报告清理未完成，以阻止发布和提前结束资源清理。
    * 清理不检查 coordinator 的正常入口，整体关闭后仍能推进剩余工作。
    */
   release(depth: DepthBufferResource): void {

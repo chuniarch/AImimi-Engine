@@ -5,6 +5,7 @@ import { NetworkError } from './BaseError'
  */
 export class HttpError extends NetworkError {
   public readonly statusText: string
+
   constructor(url: string, status: number, statusText: string) {
     super(url, `HTTP ${status} ${statusText}: ${url}`, {
       httpStatus: status

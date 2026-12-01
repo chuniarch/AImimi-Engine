@@ -291,8 +291,7 @@ export class WebGL1Uniforms {
    * 每个真实 program 反射一次 type/size，location 借用 ProgramManager 的缓存。
    *
    * @remarks
-   * 目前 ProgramManager 只导出 location；这里额外做一次冷路径反射，避免
-   * 本批悄悄改变 Task 11 的接口。不是每帧查询，也不创建第二份 program。
+   * ProgramManager 提供 location。此处首次读取额外的反射信息，然后按 program 缓存结果。
    * 数组尚无 CPU 参数契约，因此明确拒绝，不只上传数组第一个元素。
    */
   private reflect(program: WebGL1ProgramResource, label: string): readonly ActiveUniform[] {
@@ -362,7 +361,7 @@ export class WebGL1Uniforms {
     const { item, view } = submission
 
     switch (semantic) {
-      // [新增 P1-point-size] shader 明确声明语义；不能把 Material 内的任意同名 float 当尺寸。
+      // shader 明确声明语义；不能把 Material 内的任意同名 float 当尺寸。
       case 'pointSizePixels': {
         const size = item.material.pointSizePixels
         if (size === undefined)

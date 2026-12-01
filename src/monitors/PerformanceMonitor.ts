@@ -16,6 +16,7 @@ export class PerformanceMonitor {
   private collapsed: boolean
 
   private memoryInfo: string | null
+
   constructor(gl: WebGLRenderingContext) {
     this.gl = gl
 

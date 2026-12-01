@@ -25,7 +25,7 @@ function owner() {
     depth: true
   })
 }
-describe('C2 sampling storage versus active slot', () => {
+describe('Fixed texture storage and active attachment sampling', () => {
   /** null不能在第二次读取变成undefined后，被当作合法缺省sampler吞掉。 */
   it('只读取一次sampler getter，第一次null必须明确拒绝', () => {
     const bundle = owner(),

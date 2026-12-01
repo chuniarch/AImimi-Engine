@@ -11,7 +11,7 @@ import { detectWebGL1Capabilities } from '@/rendering/backend/webgl1/WebGL1Capab
  * 真实 WebGL1 设备测试，仅验证 scope 与 clear，不冒充 Backend 的三角形 draw 验收。
  *
  * @remarks
- * 测试自己建立完整 FBO，避免依赖尚未录入的 Task 13–14 Manager。
+ * 夹具直接建立完整的 FBO，以单独验证切换与恢复绑定的行为。
  * GPU 对象仅属于测试夹具；正式 Scope 不承担它们的创建与删除。
  */
 function fixture() {

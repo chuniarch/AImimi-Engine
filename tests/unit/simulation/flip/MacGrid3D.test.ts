@@ -6,7 +6,7 @@ import { ParticlePool } from '@/rendering/particles/ParticlePool'
 
 // 测试夹具留在测试内：正式测试不依赖教学目录或正式 examples。
 /**
- * [新增 F3] 用真实 F2 ParticlePool 批次查询 MAC 地址，不是独立的假粒子数组。
+ * 用 ParticlePool.readKinematics() 返回的两颗粒子的位置查询 MAC 网格地址。
  * @remarks
  * 本函数只展示定位，没有 P2G、压力或时间推进；不把格心写回粒子位置。
  * world 坐标在这个场景约定为米，网格也使用同一坐标系。
@@ -46,7 +46,6 @@ function inspectABMacGrid() {
     pool.dispose()
   }
 }
-
 
 /** 不对称尺寸防止把 v/w 的行跨度误写成 u；期望值由纸笔计算。 */
 function grid(): MacGrid3D {
@@ -121,7 +120,7 @@ describe('MacGrid3D storage and addressing', () => {
     expect(g.findCell(10.75, -0.75, 5.75)).toEqual([1, 2, 3])
   })
 
-  it('A/B 经 F2 批次定位，不移动粒子，也不改变发布版本', () => {
+  it('用运动状态批次定位两个粒子时，粒子位置和发布版本保持不变', () => {
     const result = inspectABMacGrid()
     expect(result.rows).toEqual([
       {

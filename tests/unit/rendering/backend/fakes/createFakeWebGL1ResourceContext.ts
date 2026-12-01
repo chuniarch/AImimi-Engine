@@ -1,14 +1,13 @@
 import { vi } from 'vitest'
 
 /**
- * Task 11 的协议 fake，不替代浏览器 GPU 测试。
+ * 记录 WebGL program 和缓冲绑定状态的测试替身。
  *
  * @remarks
  * [DESIGN-WEIGHT:2][fake-webgl-state-versus-gpu]
  *
  * 真实记录 program、ARRAY_BUFFER、每个 VAO 的 ELEMENT_ARRAY_BUFFER 绑定。
  * 不解析 GLSL；active 信息由测试指定，compile/link 默认成功。
- * 不复用尚未验收的 Task 10 fake，避免两个阶段互相修改文件。
  */
 export function createFakeWebGL1ResourceContext() {
   const constants = {

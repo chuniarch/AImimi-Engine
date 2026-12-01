@@ -18,7 +18,7 @@ interface PointerSnapshot {
 }
 
 /**
- * 在 Task 11 fake 上增加 VAO 状态，不修改上一批 fake。
+ * 复用缓冲和 program 的测试替身，另外记录每个 VAO 的顶点输入状态。
  *
  * @remarks
  * [DESIGN-WEIGHT:2][fake-webgl-state-versus-gpu]

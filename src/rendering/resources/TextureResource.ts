@@ -22,7 +22,7 @@ export type { TextureResourceOptions, TextureResourceDescriptor } from './textur
  * @remarks
  * [DESIGN-WEIGHT:3][texture-storage-single-identity]
  * label只是诊断；Manager以本对象身份查当前context记录。
- * descriptor、defaultSampler复制冻结，本Resource自身保持可推进C0生命周期。
+ * descriptor 和 defaultSampler 均为冻结的副本。Resource 在释放过程中仍需更新自身状态。
  * 构造没有分配GPU内存；descriptor也不是生产完成证明。
  */
 export abstract class TextureResource extends Resource {

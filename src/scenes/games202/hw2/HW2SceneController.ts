@@ -70,7 +70,7 @@ export class HW2SceneController {
 
   /**
    * @param engine - 已打开渲染会话、由本 Controller 独占的同步场景 host。
-   * @param factory - 默认使用 Task 19 工厂；测试可注入可控异步加载。
+   * @param factory - 默认调用 createHW2Scene。测试可以传入能手动控制加载完成时机的工厂。
    */
   constructor(engine: SceneHost, factory: HW2SceneFactory = createHW2Scene) {
     this.engine = engine

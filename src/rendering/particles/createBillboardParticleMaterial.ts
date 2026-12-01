@@ -3,7 +3,7 @@ import { Material } from '@/rendering/resources/Material'
 import { ShaderModule } from '@/rendering/resources/ShaderModule'
 
 /**
- * [新增 P2-billboard] 两个三角形形成面向相机的圆盘，尺寸为世界空间米制半径。
+ * 两个三角形形成面向相机的圆盘，尺寸为世界空间米制半径。
  * [DESIGN-WEIGHT:3][particle-billboard-premultiplied-alpha]
  *
  * 先将中心变到 view space，再沿观察空间 XY 偏移 radius；无需 gl_PointSize。

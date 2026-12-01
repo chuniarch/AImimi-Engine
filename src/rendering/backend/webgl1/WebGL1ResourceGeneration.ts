@@ -36,7 +36,7 @@ export class WebGL1ResourceGeneration {
 }
 
 /**
- * C3 内部同步协作点，不是应用事件。
+ * 存储管理器通过这些同步回调检查资源协调器状态，并通知它清除绑定缓存。
  *
  * @remarks
  * invalidateState 只清 CPU 状态缓存，不发 GL、不抛错、不重入。

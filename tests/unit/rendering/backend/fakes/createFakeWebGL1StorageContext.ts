@@ -26,11 +26,11 @@ export interface FakeStorageAttachment {
 }
 
 /**
- * C3 的有类型、代次和附件图的协议替身，不执行像素或光栅化。
+ * WebGL 存储测试替身，记录句柄类型、所属上下文代次和帧缓冲的附件关系。
  * @remarks
  * [DESIGN-WEIGHT:2][fake-webgl-state-versus-gpu]
  * 实际 unit/unpack/FBO 状态沿用已有 texture fake；增加严格的旧代/错误类型检查。
- * 拒绝删除仍被任一 FBO 借用的存储，是对 C3 删除顺序的断言，并非驱动模拟。
+ * 只要仍有 FBO 引用附件，测试替身就拒绝删除该附件，以检查资源的释放顺序。
  * 一次 fault 在对应命令开始前生效；日志保留失败尝试以核对重试次序。
  */
 export function createFakeWebGL1StorageContext() {

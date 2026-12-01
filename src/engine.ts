@@ -458,7 +458,7 @@ export class Engine {
   }
 
   /**
-   * Task 22 的旧场景入口必须先通过此门禁；不能用 currentScene=null 判断 GPU 已空闲。
+   * 旧场景加载前先检查渲染会话是否已经关闭。仅清空 currentScene 仍可能留下待释放的 GPU 资源。
    * context lost 后旧 GPU 对象没有重建，此时要求重新创建页面/完整旧资源，而非静默复用。
    */
   assertLegacyMode(): void {
@@ -549,7 +549,7 @@ export class Engine {
 
   /**
    * 运行根场景入口。不能在整个 await 期间锁住 enterRenderMode/setScene：
-   * Task 22 的根 loader 正需要通过 ctx.engine 进入新模式并安装 HW2。
+   * HW2 的加载器在等待期间通过 ctx.engine 进入渲染模式并安装场景。
    * loader 自己负责异步取消/返回的清理函数；此处不猜测 Promise<unknown> 的含义。
    */
   async loadScene(loader: SceneLoader): Promise<void> {

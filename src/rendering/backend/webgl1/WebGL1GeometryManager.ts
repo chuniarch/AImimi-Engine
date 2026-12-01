@@ -39,7 +39,7 @@ export interface WebGL1GeometryResource {
   readonly attributes: ReadonlyMap<string, WebGL1AttributeResource>
   readonly indexBuffer: WebGLBuffer | null
   readonly indexType: number | null
-  /** [新增 P1-range] 已成功同步的元素起点；索引路径尚未换成字节。 */
+  /** 已成功同步的元素起点；索引路径尚未换成字节。 */
   readonly drawFirst: number
   readonly drawCount: number
   readonly primitiveMode: number
@@ -56,7 +56,7 @@ export interface WebGL1GeometryManagerHooks {
 
 /** Manager 私有记录：对外 GPU 结果，以及取消 CPU 生命周期订阅的方法。 */
 interface GeometryEntry {
-  /** [新增 P1-sync] 各个 context 独立记录；失败不得推进。 */
+  /** 各个 context 独立记录；失败不得推进。 */
   uploadedRevision: number
   needsFullUpload: boolean
   readonly drawState: { first: number; count: number }
@@ -115,7 +115,7 @@ export class WebGL1GeometryManager {
    * 任一步失败都清理本次已创建的 buffers；context lost 时只放弃旧代记录。
    */
   get(geometry: Geometry): WebGL1GeometryResource {
-    // [新增 P1-read-scope] 单独使用 Manager 也不能在同步回调中发布半途的新版本。
+    // 单独使用 Manager 也不能在同步回调中发布半途的新版本。
     const unlock = geometry.acquireReadLock()
     try {
       return this.getLocked(geometry)
@@ -209,7 +209,7 @@ export class WebGL1GeometryManager {
 
       const indexType = indices === null ? null : this.indexType(indices)
 
-      // [修改 P1-stable-binding] buffer/layout 身份不变，VAO 就能继续复用。
+      // buffer/layout 身份不变，VAO 就能继续复用。
       // drawState 仅在同步成功时提交；getter 不是历史快照，而是这份 GPU 存储的当前状态。
       const drawState = { first: geometry.drawFirst, count: geometry.drawCount }
       const resource: WebGL1GeometryResource = Object.freeze({
@@ -255,7 +255,7 @@ export class WebGL1GeometryManager {
   }
 
   /**
-   * [新增 P1-sync] 同版跳过、相邻版本局部、漏版/失败完整重传。
+   * 同版跳过、相邻版本局部、漏版/失败完整重传。
    * [DESIGN-WEIGHT:3][dynamic-buffer-commit-after-success]
    *
    * A/B 初次 bufferData 上传容量；B 移动时 bufferSubData(offset=12, size=12)。
@@ -523,7 +523,7 @@ export class WebGL1GeometryManager {
     let mode: number
 
     switch (topology) {
-      // [新增 P1-topology] 与 CPU points 契约配套。
+      // 每个绘制元素对应一个点。
       case 'points':
         mode = this.gl.POINTS
         break

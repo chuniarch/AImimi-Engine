@@ -369,7 +369,7 @@ export async function createHW2Scene(
     const size = settings.env.cubeMapsize
     background.transform.setScale([size, size, size])
 
-    // 工厂不知道 canvas 尺寸；aspect=1 为初始值，Task 21 安装时必须更新实际宽高比。
+    // 相机先按宽高比 1 创建。Engine 安装场景时再按实际绘图尺寸更新投影。
     const camera = new PerspectiveCamera({
       fovY: Math.PI / 4,
       aspect: 1,

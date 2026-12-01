@@ -167,6 +167,7 @@ describe('WebGL1TextureManager', () => {
   it('明确拒绝未知 Texture2D 子类', () => {
     class CustomTexture extends Texture2D {
       protected readonly resourceType = 'CustomTexture'
+
       constructor() {
         super(
           { label: 'custom', storage: { format: 'rgba', type: 'uint8' }, colorSpace: 'data' },

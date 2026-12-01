@@ -195,7 +195,7 @@ vec3 CookTorranceSpecularBRDF(
  * Fresnel-Schlick近似法接收一个参数F0，被称为0°入射角的反射率，或者说是直接(垂直)观察表面时有多少光线会被反射。
  * 这个参数F0会因为材料不同而不同，而且对于金属材质会带有颜色。在PBR金属流中我们简单地认为大多数的绝缘体在F0为0.04的时候看起来视觉上是正确的，对于金属表面我们根据反射率特别地指定F0。
  */
-// ——— Fresnel：给定 IOR 直接算 F0（避免把 F0 和 albedo/metallic 混起来） // NEW
+// ——— Fresnel：给定 IOR 直接算 F0（避免把 F0 和 albedo/metallic 混起来）
 vec3 dielectricF0(float n1, float n2) {
   float r0 = (n1 - n2) / (n1 + n2);
   r0 = r0 * r0;
@@ -345,12 +345,12 @@ float calculateDepthTransparency(float depth, vec3 attenuationCoeff) {
 float calculateWaterAlpha(float foam, float depth, float NdotV) {
   // === 基础透明度（基于深度）===
   // float baseAlpha = mix(0.8, 0.95, clamp(depth * 0.08, 0.0, 1.0));
-  float baseAlpha = mix(0.15, 0.55, clamp(depth * 0.07, 0.0, 1.0)); // CHANGED：原来 0.8~0.95 太不透明
+  float baseAlpha = mix(0.15, 0.55, clamp(depth * 0.07, 0.0, 1.0)); // 基础不透明度随水深从 0.15 增至 0.55
 
   // === 菲涅尔透明度调制 ===
   // 掠射角时水体更不透明（更多反射）
   // float fresnelAlpha = mix(0.1, 0.0, pow(1.0 - NdotV, 3.0));
-  float fresnelAlpha = mix(0.0, 0.3, pow(1.0 - NdotV, 3.0)); // CHANGED：幅度更温和
+  float fresnelAlpha = mix(0.0, 0.3, pow(1.0 - NdotV, 3.0)); // 掠射方向最多增加 0.3 的不透明度
 
   // === 泡沫区域不透明 ===
   // float finalAlpha = mix(baseAlpha + fresnelAlpha, 1.0, foam);
@@ -636,14 +636,13 @@ vec3 calculateDirectDiffuse(
 // ====================== 以下： 微小体/体散射 ======================
 // 让浅水少量“非镜面”
 float turbidityFromDepth(float depth) {
-  // NEW：基于深度的“浑浊度”
   // 0（清澈）~ 1（浑浊）
   // 深水更清、浅水更浑（让浅水有一点 diffuse-like 感）
   float t = 1.0 - exp(-depth * 0.4);
   return clamp(0.15 + 0.5 * (1.0 - t), 0.05, 0.45);
 }
 
-// 超小的 Lamberian 替代：不是材料漫反射，而是把“水体散射”压成一个超小项 // NEW
+// 用一个较小的 Lambert 散射项近似水体散射，强度由浑浊度控制
 vec3 microVolumeDiffuse(vec3 albedo, vec3 N, vec3 V, vec3 L, float depth, vec3 F) {
   float NdotL = max(dot(N, L), 0.0);
   // 能量守恒：只取 (1-F) 的极小比例；再由浑浊度/深度控制

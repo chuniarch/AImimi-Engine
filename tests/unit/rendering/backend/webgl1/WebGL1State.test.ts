@@ -144,7 +144,7 @@ describe('WebGL1State', () => {
     expect(Object.isFrozen(snapshot)).toBe(true)
     expect(Object.isFrozen(snapshot.viewport)).toBe(true)
     const error = new Error('draw failed')
-    // 这是调用方式示例；真正的 Backend surface scope 留给 Task 15。
+    // 在绘制回调抛错后检查 finally 是否恢复绑定。
     expect(() => {
       try {
         state.bindSurface({ framebuffer: inner, width: 64, height: 32 })

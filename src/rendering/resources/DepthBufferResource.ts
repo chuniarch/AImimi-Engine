@@ -18,7 +18,7 @@ export interface DepthBufferOptions {
 /**
  * 固定尺寸depth16逻辑存储，不是Texture、不允许交给sampler。
  * [DESIGN-WEIGHT:3][depth-buffer-owned-storage]
- * C1不创建renderbuffer，后续Manager负责设备表示；尺寸改变需新资源并由owner替换。
+ * WebGL1DepthBufferManager 按需创建 renderbuffer。尺寸改变时，所有者创建并替换深度资源。
  * label及固定元数据保留用于清理后诊断，使用入口仍需assertUsable。
  */
 export class DepthBufferResource extends Resource {
@@ -40,7 +40,7 @@ export class DepthBufferResource extends Resource {
     this.height = textureDimension(input.height, 'height', error)
   }
 
-  /** 没有CPU像素；C0监听器仍必须成功后才结束资源清理。 */
+  /** 深度数据只在 GPU 上。资源清理需要等所有释放监听器成功返回。 */
   protected override disposeCPUData(): void {}
 }
 

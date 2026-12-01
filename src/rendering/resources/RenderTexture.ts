@@ -16,10 +16,10 @@ export interface RenderTextureOptions extends TextureResourceOptions {
 }
 
 /**
- * GPU生产内容的逻辑身份。C1仅交付CPU契约，C3/C4以后才接GPU分配/使用。
+ * 在 CPU 侧描述由 GPU 生成的纹理。后端负责分配 GPU 存储并绑定纹理。
  * [DESIGN-WEIGHT:3][render-texture-production-ownership]
  * manual由生产者绘制层；generated-from-base仍需生产者成功后显式请求生成。
- * dispose沿用Resource/C0；view与binding都不能取得另一份释放责任。
+ * 由 Resource.dispose 管理释放进度。写入视图和采样绑定都借用这张纹理。
  */
 export class RenderTexture extends TextureResource {
   protected override readonly resourceType = 'RenderTexture'

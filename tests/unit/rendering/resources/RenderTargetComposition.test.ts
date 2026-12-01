@@ -24,7 +24,7 @@ function view(texture = color()) {
   return createTextureWriteView({ kind: '2d', texture, mipLevel: 0 })
 }
 
-describe('C2 RenderTarget borrowed composition', () => {
+describe('RenderTarget borrowed attachments', () => {
   /** 数组Proxy的length同样是运行时读取，不能验证非空后在空循环中发布0尺寸。 */
   it('数组长度只捕获一次，遍历不能被改变的length跳过', () => {
     let reads = 0

@@ -489,7 +489,7 @@ describe('GBufferPass ordering and lifetime', () => {
   })
 })
 
-it('C5 rejects GBuffer output after a full recovery between reads', () => {
+it('rejects GBuffer output after a full recovery between reads', () => {
   const f = fixture()
   const context = f.context()
   f.pass.execute(context)
@@ -501,7 +501,7 @@ it('C5 rejects GBuffer output after a full recovery between reads', () => {
   f.pass.execute(next)
   expect(f.pass.getOutput(next).target).toBe(f.pass.target)
 })
-it('C5 rejects GBuffer publication if the backend changes epoch during scope exit', () => {
+it('rejects GBuffer publication if the backend changes epoch during scope exit', () => {
   const f = fixture()
   const context = f.context()
   f.backend.afterScope = () => {

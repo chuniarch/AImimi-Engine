@@ -30,7 +30,7 @@ import { createFakeWebGL1VertexInputContext } from '../fakes/createFakeWebGL1Ver
  *
  * 顶点状态和纹理状态分别保存在各自 fake 内；共享 lost/error 查询入口。
  * getParameter 必须按 pname 分派，不能用对象展开覆盖其中一类查询。
- * 这些 fake 不执行 shader 或光栅化，不能代替 Task 15 浏览器测试。
+ * 着色器执行与光栅化结果由浏览器测试验证。
  */
 function setup(withOES = true) {
   const vertex = createFakeWebGL1VertexInputContext(withOES)
@@ -511,7 +511,7 @@ describe('WebGL1ResourceManager coordination', () => {
 
   /**
    * 恢复后不复活旧 Managers，而是用新的能力快照组装新一代。
-   * fake 仅验证懒重建和对象隔离；真实恢复事件及扩展重新探测属于 Task 15。
+   * 此用例检查按需重建和新旧管理器隔离。真实恢复事件与扩展探测由浏览器测试覆盖。
    */
   it('新一代可从仍存活的 CPU 数据重建，旧一代仍拒绝工作', () => {
     const f = setup()
@@ -635,7 +635,7 @@ function expectCleanupCause(action: () => void, expected: unknown): void {
 }
 
 /** [DESIGN-WEIGHT:3][webgl-manager-context-ownership] */
-describe('C3 shared generation wiring', () => {
+describe('Shared context generation across resource managers', () => {
   it('一个成员显式失效后，提前借出的其他 storage Managers 不能复用旧缓存', () => {
     const f = setup(),
       { cpu } = populate(f)
@@ -667,7 +667,7 @@ describe('C3 shared generation wiring', () => {
 })
 
 /** [DESIGN-WEIGHT:3][webgl-manager-context-ownership] */
-describe('C3 review regressions', () => {
+describe('WebGL resource access during context loss and shutdown', () => {
   function subject(kind: '2d' | 'cube' | 'target') {
     const f = setup(),
       { cpu } = populate(f)

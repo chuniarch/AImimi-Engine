@@ -32,11 +32,10 @@ export type Vec4ParameterValue = readonly [number, number, number, number]
  * mat3/mat4 用平坦的列主序数组表示，运行时分别要求恰好 9/16 个有限数值。
  * int 要求有符号 32 位整数；bool 只接受 boolean，不把 0/1 隐式转换为布尔值。
  *
- * C2提案支持固定纹理绑定和活动槽位；旧Backend对新协议的接线在C3/C4完成。
+ * 固定采样绑定指向同一张纹理。按附件槽位采样时，每次绘制都从 RenderTarget 重新解析当前纹理。
  * resize 或 context 恢复只重建附件存储；内容仍须由生产者重新绘制，Material 不负责重画。
  *
- * TODO(material-render-target-bindings): C3/C4接通统一采样与feedback；后续可采样深度/layer，
- * 并与生产者协作设计附件内容有效性跟踪及恢复后的重画调度；当前不自动恢复附件内容。
+ * TODO(material-render-target-bindings): 扩展深度附件与纹理数组层的采样，并与生产者协作跟踪内容有效性、调度恢复后的重绘。
  */
 export type MaterialParameter =
   | { readonly type: 'float'; readonly value: number }

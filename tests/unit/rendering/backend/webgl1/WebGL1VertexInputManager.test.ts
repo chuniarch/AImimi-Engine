@@ -46,7 +46,7 @@ function createGeometry(indexed = true): Geometry {
   })
 }
 
-/** 每个 case 独立 context；上传使用 Task 11 的真实提案，不手写 buffer 布局结果。 */
+/** 每个用例独立创建上下文，并通过 WebGL1GeometryManager 上传几何数据。 */
 function setup(withOES: boolean) {
   const fake = createFakeWebGL1VertexInputContext(withOES)
   const hooks = {
@@ -57,7 +57,7 @@ function setup(withOES: boolean) {
 
   const geometries = new WebGL1GeometryManager(fake.gl, fake.capabilities, hooks)
 
-  /** 本 helper 安排驱动反射结果；编译/link 的职责已由 Task 11 单独测试。 */
+  /** 为测试 program 登记可控的属性反射结果。着色器编译与链接由 WebGL1ProgramManager 测试覆盖。 */
   function program(inputs?: readonly FakeActiveAttribute[]): WebGL1ProgramResource {
     const handle = fake.gl.createProgram()!
 
@@ -318,9 +318,9 @@ for (const withOES of [true, false]) {
      * @remarks
      * [DESIGN-WEIGHT:3][vertex-input-borrowed-resources]
      *
-     * 使用真实 Task 11 Manager 回调连接，验证资源删除前的释放协调入口。
+     * 通过几何和 program 管理器的 beforeDelete 回调，验证删除资源前先解除顶点输入绑定。
      */
-    it('Task 11 beforeDelete 可先解除顶点输入，再删除 GPU 资源', () => {
+    it('beforeDelete 先解除顶点输入，再删除 GPU 资源', () => {
       const f = setup(withOES)
 
       const geometries = new WebGL1GeometryManager(f.gl, f.capabilities, {

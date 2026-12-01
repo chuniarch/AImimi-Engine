@@ -77,7 +77,7 @@ export class Renderer {
       })
 
       /**
-       * [新增 P1-frame-read-scope]
+       * 渲染期间锁定本帧所有 Pass 会读取的 Geometry。
        * [DESIGN-WEIGHT:3][geometry-one-version-per-frame]
        * 先更新仿真并 publish，再 render。Shadow/GBuffer/Forward 共享同一版 Geometry。
        * 锁只阻止 CPU 发布，不拷贝大数组、不拥有资源；同一几何被多个 Mesh 借用只锁一次。
@@ -85,7 +85,7 @@ export class Renderer {
        */
       const unlocks: (() => void)[] = []
       try {
-        // [修改 P2-lock] 粒子派生 Geometry 也参与同一帧的读取锁，Pass 中途不能重排。
+        // 粒子派生 Geometry 也参与同一帧的读取锁，Pass 中途不能重排。
         const geometries = new Set(
           [...renderList.background, ...renderList.opaque, ...renderList.particles].map(
             (item) => item.geometry

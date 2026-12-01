@@ -22,7 +22,7 @@ function fixture() {
   canvas.width = 128
   canvas.height = 128
   const gl = canvas.getContext('webgl', { antialias: false })!
-  const backend = new WebGL1Backend(canvas, 'P2-browser', { antialias: false })
+  const backend = new WebGL1Backend(canvas, 'ParticleRenderer', { antialias: false })
   const scene = new Scene(),
     camera = new PerspectiveCamera({ fovY: Math.PI / 2, aspect: 1, near: 0.1, far: 100 })
   camera.transform.setPosition([0, 0, 2])
@@ -85,7 +85,7 @@ function event(target: EventTarget, name: string) {
 function addOccluder(scene: Scene) {
   const shader = scene.retain(
     new ShaderModule({
-      name: 'P2 occluder',
+      name: 'Particle test occluder',
       language: 'glsl-es-100',
       vertexSource:
         'attribute vec3 position; uniform mat4 m; uniform mat4 v; uniform mat4 p; void main(){gl_Position=p*v*m*vec4(position,1.0);}',
@@ -111,7 +111,7 @@ function addOccluder(scene: Scene) {
   return mesh
 }
 
-describe('P2 Renderer particle integration', () => {
+describe('Renderer particle integration', () => {
   it('三个人工位置独立于求解器可画；count=0、1、满容量均不越界', () => {
     const f = fixture(),
       s = f.scene.retain(new CpuParticleSource(3))

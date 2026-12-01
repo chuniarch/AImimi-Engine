@@ -42,7 +42,7 @@ export interface WebGL1ProgramManagerHooks {
   readonly invalidateState: () => undefined
 
   /**
-   * Task 14 接入 vertexInputs.releaseProgram(program)。
+   * 删除 program 前，资源管理器通过此回调释放引用该 program 的顶点输入。
    *
    * 正常返回代表依赖清理完成；抛错则保留此缓存记录，允许再次 release。
    */

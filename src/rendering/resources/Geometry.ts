@@ -5,11 +5,11 @@ import { VertexAttribute, type VertexAttributeData } from './VertexAttribute'
 import { VertexAttributeSemantic } from './VertexAttributeSemantic'
 import { DynamicAttributeStorage } from './geometry/DynamicAttributeStorage'
 
-/** [沿用] 索引仍为不可变快照；动态更新本批只覆盖 vertex attributes。 */
+/** 索引数据在构造时复制。动态更新只作用于声明为可写的顶点属性。 */
 export type IndexData = Uint8Array | Uint16Array | Uint32Array
-/** [修改 P1-topology] 在既有图元中加入 points，不能只修改 GL 映射而遗漏 CPU 验证。 */
+/** Geometry 支持的图元类型，供 CPU 验证和后端绘制共用。 */
 export type PrimitiveTopology = 'points' | 'triangles' | 'lines' | 'line-strip' | 'triangle-strip'
-/** [新增 P1-range] 非索引时单位为顶点，索引时单位为索引元素，永远不是字节。 */
+/** 非索引时单位为顶点，索引时单位为索引元素，永远不是字节。 */
 export interface GeometryDrawRange {
   readonly first: number
   readonly count: number
@@ -35,7 +35,7 @@ export interface GeometryUploadPlan {
   readonly revision: number
   readonly ranges: readonly GeometryUploadRange[]
 }
-/** [修改 P1-options] 原有静态构造调用无须改写。 */
+/** 默认使用静态顶点属性。dynamicAttributes 指定哪些属性可通过 publish 更新。 */
 export interface GeometryOptions {
   readonly attributes: Readonly<Record<string, VertexAttribute>>
   readonly indices?: IndexData
@@ -80,7 +80,7 @@ function assertValidDrawCount(
   allowEmpty = false
 ): void {
   switch (topology) {
-    // [新增 P1-topology] points 是通用图元；empty 动态范围表示当前没有可见元素。
+    // points 是通用图元；empty 动态范围表示当前没有可见元素。
     case 'points': {
       if (drawCount < 1 && !allowEmpty)
         throw new InvalidGeometryError('points require at least one vertex')
@@ -145,7 +145,7 @@ function assertValidDrawCount(
 }
 
 /**
- * [修改 P1-geometry] 通用 CPU 几何：静态属性保持不变，显式声明的动态属性可原子发布。
+ * 通用 CPU 几何：静态属性保持不变，显式声明的动态属性可原子发布。
  * [DESIGN-WEIGHT:3][geometry-publication-boundary]
  *
  * 它只认识属性、布局、容量、索引和绘制范围，不认识粒子 ID、寿命、速度或压力。
@@ -214,7 +214,7 @@ export class Geometry extends Resource {
   }
 
   /**
-   * [新增 P1-publish] 验证 → 复制全部补丁 → 提交 → 推进版本。
+   * 验证 → 复制全部补丁 → 提交 → 推进版本。
    * [DESIGN-WEIGHT:3][geometry-atomic-publish]
    *
    * 例：B 位于顶点 1，发布 firstVertex=1 的三个 float，只标脏 B 的 12 字节。
@@ -278,7 +278,7 @@ export class Geometry extends Resource {
   }
 
   /**
-   * [新增 P1-consumer-version] 每个 context 独立报告自己已上传的版本。
+   * 每个 context 独立报告自己已上传的版本。
    * [DESIGN-WEIGHT:3][geometry-missed-publication]
    * 只保存最后一次补丁，避免无限历史。漏过两次发布就全量同步动态容量；
    * 不采用全局 clearDirty，否则第一个 Manager 会吞掉第二个 Manager 的更新。
@@ -355,7 +355,7 @@ export class Geometry extends Resource {
     this.assertUsable()
     return this.dynamicNames.includes(name)
   }
-  /** [沿用] 索引数据始终复制。 */
+  /** 索引数据始终复制。 */
   copyIndices(): IndexData | null {
     this.assertUsable()
     return this.indicesValue === null ? null : copyIndexData(this.indicesValue)
@@ -380,7 +380,7 @@ export class Geometry extends Resource {
     this.assertUsable()
     return this.revisionValue
   }
-  /** [沿用] 索引、拓扑在构造之后固定。 */
+  /** 索引、拓扑在构造之后固定。 */
   get indexed(): boolean {
     this.assertUsable()
     return this.indicesValue !== null
@@ -409,7 +409,7 @@ export class Geometry extends Resource {
     return Object.freeze({ first: range.first, count: range.count })
   }
 
-  /** [沿用] Resource 先通知 Manager，再断开 CPU 存储；不在此调用 GL。 */
+  /** Resource 先通知 Manager，再断开 CPU 存储；不在此调用 GL。 */
   protected disposeCPUData(): void {
     this.attributesValue.clear()
     this.indicesValue = null

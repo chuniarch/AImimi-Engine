@@ -551,7 +551,7 @@ describe('WebGL1Backend Texture2D integration', () => {
 })
 
 /**
- * C0 联合验收：使用正式 Backend/Managers/Resources，故障只注入 GL 边界。
+ * 用实际的 Backend、资源管理器和 Resource 验证释放流程，在 GL 调用处注入故障。
  *
  * @remarks
  * [DESIGN-WEIGHT:3][cleanup-dependency-barrier]

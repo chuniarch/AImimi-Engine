@@ -78,7 +78,7 @@ export function createRenderFixture() {
 
 /**
  * Backend 边界记录器；只证明上层协议，不证明真实 GL 状态恢复或像素正确。
- * scope finally 是测试替身的行为，真实实现仍由 Task 15 单独验收。
+ * 测试替身在 finally 中退出作用域。实际 GL 状态恢复由 WebGL1RenderSurface 浏览器测试覆盖。
  */
 export class RecordingBackend implements RenderBackend {
   private epoch = {}

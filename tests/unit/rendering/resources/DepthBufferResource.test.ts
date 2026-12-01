@@ -5,7 +5,7 @@ import { InvalidDepthBufferResourceError } from '@/rendering/core/errors/Invalid
 import { DepthBufferResource } from '@/rendering/resources/DepthBufferResource'
 import { TextureResource } from '@/rendering/resources/TextureResource'
 
-describe('C1 depth16 CPU resource', () => {
+describe('depth16 CPU resource', () => {
   /** depth16逻辑存储没有sampler，也不是颜色纹理的伪装。 */
   it('保存固定尺寸与label，直接沿用Resource', () => {
     const input = { label: 'depth', width: 256, height: 128 }

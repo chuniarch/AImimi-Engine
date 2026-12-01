@@ -26,7 +26,7 @@ export interface PreparedParticleDraw {
 }
 
 /**
- * [新增 P2-display-owner] 一个节点独占的派生绘制资源；借用来源，拥有 geometry/material/shader。
+ * 一个节点独占的派生绘制资源；借用来源，拥有 geometry/material/shader。
  * [DESIGN-WEIGHT:3][particle-display-derived-storage]
  *
  * sources 可共享，派生 geometry 不共享：不同相机/节点可能要求不同透明排序。
@@ -109,7 +109,7 @@ export class ParticleRenderResources extends Resource {
     this.source.assertUsable()
     this.geometry.assertUsable()
     this.material.assertUsable()
-    // [新增 P2-world-units] 世界米制半径要求刚体相机；缩放相机会改变观察空间单位。
+    // 世界米制半径要求刚体相机；缩放相机会改变观察空间单位。
     if (this.billboard) {
       const v = view.viewMatrix
       const axes = [

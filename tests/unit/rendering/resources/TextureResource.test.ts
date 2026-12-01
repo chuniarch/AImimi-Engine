@@ -22,7 +22,7 @@ function options(): RenderTextureOptions {
   }
 }
 
-describe('C1 TextureResource single identity', () => {
+describe('TextureResource single identity', () => {
   /** 同一实例直接继承Resource，不能另包一层资源或第二套引用数。 */
   it('RenderTexture具有唯一Resource祖先和稳定origin', () => {
     const texture = new RenderTexture(options())
@@ -156,7 +156,7 @@ describe('C1 TextureResource single identity', () => {
     expect(() => new RenderTexture({ ...options(), descriptor })).not.toThrow()
   })
 
-  /** 与真实C0配合：已完成listener不重放，失败listener保留到显式重试。 */
+  /** Resource.dispose() 重试时跳过已完成的释放监听器，再次调用先前失败的监听器。 */
   it('沿用C0失败重试并在关闭后拒绝descriptor消费', () => {
     const texture = new RenderTexture(options())
     const done = vi.fn(),

@@ -19,7 +19,7 @@ import {
   type TextureErrorFactory
 } from './textureResourceValidation'
 
-/** 常用2D独占颜色配置；多mip/cube的环境owner直接组合C1资源，不使用本便利组。 */
+/** 描述独占的 2D 颜色附件。多级 mip 或 cubemap 可用 RenderTexture 和写入视图直接组装。 */
 export interface RenderTargetBundleColor {
   readonly storage: TextureStorageDescriptor
   readonly colorSpace: 'linear' | 'data'
@@ -46,7 +46,7 @@ const error: TextureErrorFactory = (field, reason, details) =>
 const empty = (): Group => ({ colors: [], depth: null })
 
 /**
- * 先归一化全部配置，再创建任何子资源；格式和sampler与C1保持一致。
+ * 先按纹理存储和采样器的规则校验全部颜色附件，再创建子资源。
  * [DESIGN-WEIGHT:3][validated-input-value-snapshot]
  * 长度捕获一次并逐项检查，不能让外部迭代器/length变化跳过后续非法项。
  */
@@ -87,7 +87,7 @@ function attachments(group: Group): RenderTargetAttachments {
     ...(group.depth ? { depth: group.depth } : {})
   }
 }
-/** C0正常返回也可能仍running；依赖清理必须确认complete才能继续。 */
+/** 子资源的 dispose() 返回后，只有 cleanupState 为 complete 时才能继续清理依赖。 */
 function disposeChild(child: Resource, label: string): void {
   const complete = () => child.cleanupState === 'complete'
   if (complete()) return
@@ -101,7 +101,7 @@ function disposeChild(child: Resource, label: string): void {
       }
     ])
 }
-/** 独占组内顺序固定；失败后各Resource自己保留C0进度，成功子项不重放。 */
+/** 先释放颜色附件，再释放深度附件。重试时跳过已完成清理的子资源。 */
 function disposeGroup(group: Group, label: string): void {
   for (let i = 0; i < group.colors.length; i++)
     disposeChild(group.colors[i]!, label + '/color/' + i)

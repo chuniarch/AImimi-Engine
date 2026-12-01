@@ -83,7 +83,7 @@ export function loadHW2Scene(
    *
    * Controller.dispose 首次调用就永久终止 Controller，即使 clearScene 抛错。
    * 因此重试必须直接调用 host.clearScene，而不是重复调用已终止 Controller。
-   * host 对应 Task 21 Engine：清理失败时保留尚未释放的 Backend 以便重试。
+   * Engine 清理失败时保留尚未释放的 Backend，供下次调用重试。
    * 此函数不承诺重试任意 Resource listener 的部分失败。
    */
   function dispose(): void {

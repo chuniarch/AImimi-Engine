@@ -21,6 +21,6 @@ export interface MeshRendererFromGLTFConfig {
   // 方式 A：工厂自动从 data 生成 Material（现有行为）
   extraUniforms?: Uniforms
 
-  // 方式 B：调用方提供完整 Material（新增）
+  // 方式 B：调用方提供完整 Material
   material?: Material
 }

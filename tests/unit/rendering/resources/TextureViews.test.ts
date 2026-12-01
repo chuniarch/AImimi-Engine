@@ -27,7 +27,7 @@ function cube() {
   })
 }
 
-describe('C1 write views and sampling bindings', () => {
+describe('Texture write views and sampling bindings', () => {
   /** 多个地址只是借用同一身份；创建地址不得retain、dispose或冻结资源。 */
   it('同一个P的写入/读取包装保留身份且复制冻结wrapper', () => {
     const texture = cube()

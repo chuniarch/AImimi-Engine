@@ -108,7 +108,7 @@ function observeDisposal(f: ReturnType<typeof setup>) {
 }
 afterEach(() => vi.restoreAllMocks())
 
-describe('C3 L01 real disposal order and dependency wiring', () => {
+describe('L01 real disposal order and dependency wiring', () => {
   it.each([true, false])('L01 closes six populated managers in dependency order, OES=%s', (oes) => {
     const f = setup(oes),
       c = populate(f),
@@ -226,8 +226,8 @@ describe('C3 L01 real disposal order and dependency wiring', () => {
   )
 })
 
-describe('C3 L02 closing while an operation is building', () => {
-  it('L02 held C3 managers reject both cache hits and new resources after shutdown begins', () => {
+describe('L02 closing while an operation is building', () => {
+  it('L02 held storage managers reject both cache hits and new resources after shutdown begins', () => {
     const f = setup(),
       c = populate(f)
     f.storage.injectOnce('deleteFramebuffer', { kind: 'throw', cause: new Error('blocked') })
@@ -313,7 +313,7 @@ describe('C3 L02 closing while an operation is building', () => {
   )
 })
 
-describe('C3 L03 old pending CPU listeners after restore', () => {
+describe('L03 old pending CPU listeners after restore', () => {
   it.each(['texture', 'depth', 'target'] as const)(
     'L03 old %s listener completes without touching old or new handles',
     (kind) => {
@@ -360,9 +360,9 @@ describe('C3 L03 old pending CPU listeners after restore', () => {
   )
 })
 
-describe('C3 L04 sticky loss without a DOM event', () => {
+describe('L04 sticky loss without a DOM event', () => {
   it.each(['texture', 'depth', 'framebuffer'] as const)(
-    'L04 held %s entry latches loss for every C3 manager',
+    'L04 held %s entry latches loss for every storage manager',
     (kind) => {
       const f = setup(),
         c = populate(f)

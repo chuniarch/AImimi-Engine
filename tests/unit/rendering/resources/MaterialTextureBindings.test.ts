@@ -30,7 +30,7 @@ function texture(cube: boolean) {
     }
   })
 }
-describe('C2 Material and ParameterBlock shared sampling rules', () => {
+describe('Material and ParameterBlock shared sampling rules', () => {
   it.each([false, true])('两种参数容器都借用dimension cube=%s 的RenderTexture绑定', (cube) => {
     const resource = texture(cube),
       type = cube ? 'cubeTexture' : 'texture2D',

@@ -5,6 +5,7 @@ import { NetworkError } from './BaseError'
  */
 export class NetworkTimeoutError extends NetworkError {
   public readonly timeout: number
+
   constructor(url: string, timeout: number) {
     super(url, `Network timeout after ${timeout}ms: ${url}`, {})
 
