@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>FLIP · 箱中溃坝</title
+  ><style>
+    :root {
+      color-scheme: dark;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #111a20;
+      color: #edf4f5;
+      font:
+        17px/1.55 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1000px;
+      margin: 4vh auto;
+      padding: 0 18px;
+    }
+    h1 {
+      font-weight: 550;
+      letter-spacing: 0.03em;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid #324750;
+      border-radius: 5px;
+    }
+    section {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    button {
+      font: inherit;
+      padding: 6px 17px;
+      border: 1px solid #58717a;
+      background: #21343d;
+      color: #ecf9fc;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.45;
+    }
+    output {
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    p {
+      color: #bbced4;
+    }
+    a {
+      color: #93d9ed;
+    }
+  </style>
+  <main>
+    <h1>FLIP · 箱中溃坝</h1>
+    <canvas width="900" height="530" aria-label="箱中三维液体粒子模拟"></canvas>
+    <section>
+      <button id="toggle">暂停</button><button id="step">单步</button
+      ><button id="reset">复位</button
+      ><output id="status" aria-live="off"></output>
+    </section>
+    <p>
+      复位后点击单步，每次推进 1/120
+      秒。浅色粒子最初位于水柱上方，深色粒子最初靠近底部。
+    </p>
+  </main>
+  <script type="module" src="/src/scenes/particles/flipDamBreak/main.ts"></script>
+</html>

@@ -48,6 +48,12 @@ npm run test       # 单元测试 (Vitest)
 npm run test:e2e   # 浏览器端到端 (Playwright)
 ```
 
+### FLIP 箱中溃坝
+
+运行 `npm run dev`，在开发服务器地址后打开 `/flip.html`。示例支持暂停、单步和复位。
+
+从 [显示帧入口](src/scenes/particles/flipDamBreak/main.ts) 的 `advance()` 进入 [FlipSolver3D.step()](src/simulation/flip/FlipSolver3D.ts)，再读 [压力投影](src/simulation/flip/PressureProjection.ts) 和 [网格采样](src/simulation/flip/FaceField.ts)。[场景工厂](src/scenes/particles/createFlipDamBreakScene.ts) 将同一粒子池接到求解器和 ParticleNode。
+
 ### 离线工具子项目(可选)
 
 `lut-gen` 与 `prt` 是 C++ 子项目(各自带 CMake),**仅在需要重新生成 BRDF LUT / PRT 预计算数据时**才构建;主程序运行不依赖现场编译它们。二者均为外部公开教学框架,内置到仓库只为使用方便。

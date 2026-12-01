@@ -137,6 +137,12 @@ export default defineConfig(({ command, mode, isPreview }) => {
       : undefined,
     preview: { host: true },
     build: {
+      rollupOptions: {
+        input: {
+          main: resolve(projectRoot, 'index.html'),
+          flip: resolve(projectRoot, 'flip.html')
+        }
+      },
       assetsDir: 'bundle',
       minify: 'terser',
       reportCompressedSize: false, // 普通构建不重复计算 gzip 大小；需要分析时使用 visualizer
