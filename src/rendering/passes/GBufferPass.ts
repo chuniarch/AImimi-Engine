@@ -12,6 +12,7 @@ import {
 } from '@/rendering/gbuffer/GBufferLayout'
 import {
   requireGBufferBaseColorSource,
+  usesGBufferNormalMap,
   assertGBufferShaderModule
 } from '@/rendering/gbuffer/createGBufferMaterial'
 import { Geometry } from '@/rendering/resources/Geometry'
@@ -88,12 +89,24 @@ export class GBufferPass implements RenderPass {
    */
   private assertItem(item: RenderItem): void {
     const source = requireGBufferBaseColorSource(item.material, this.shaderModule)
-    const binding = resolveTextureSamplingSource(source, '2d', 'material.uBaseColorMap')
-    if (this.targetValue.attachments.colors.some((view) => view.texture === binding.texture)) {
-      throw new InvalidGBufferError('material.uBaseColorMap', 'cannot sample this Pass output')
+    const assertInput = (input: typeof source, field: string) => {
+      const binding = resolveTextureSamplingSource(input, '2d', field)
+      if (this.targetValue.attachments.colors.some((view) => view.texture === binding.texture)) {
+        throw new InvalidGBufferError(field, 'cannot sample this Pass output')
+      }
     }
+    assertInput(source, 'material.uBaseColorMap')
     if (!(item.geometry instanceof Geometry)) {
       throw new InvalidGBufferError('geometry', 'must reference a Geometry')
+    }
+    if (usesGBufferNormalMap(this.shaderModule)) {
+      const map = item.material.getParameter('uNormalMap')
+      if (map?.type !== 'texture2D')
+        throw new InvalidGBufferError('material.uNormalMap', 'requires texture2D')
+      assertInput(map.value, 'material.uNormalMap')
+      if (item.geometry.getAttribute('tangent')?.itemSize !== 4) {
+        throw new InvalidGBufferError('geometry.tangent', 'requires itemSize=4')
+      }
     }
     const required = [
       [VertexAttributeSemantic.Position, 3],

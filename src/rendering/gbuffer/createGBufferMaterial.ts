@@ -3,6 +3,8 @@ import { ShaderModule } from '@/rendering/resources/ShaderModule'
 import type { Texture2DSamplingSource } from '@/rendering/resources/Texture2DSamplingSource'
 import vertexSource from '@/shaders/deferred/gbufferViewSpace/vertex.vert?raw'
 import fragmentSource from '@/shaders/deferred/gbufferViewSpace/fragment.frag?raw'
+import caveVertex from '@/shaders/deferred/gbufferNormalMapped/vertex.vert?raw'
+import caveFragment from '@/shaders/deferred/gbufferNormalMapped/fragment.frag?raw'
 import { InvalidGBufferError } from '@/rendering/core/errors'
 
 /**
@@ -15,6 +17,10 @@ import { InvalidGBufferError } from '@/rendering/core/errors'
  * 它不负责检查 disposed；资源是否仍可用需要另行调用 assertUsable。
  */
 const producerShaders = new WeakSet<ShaderModule>()
+const normalMappedShaders = new WeakSet<ShaderModule>()
+export function usesGBufferNormalMap(shader: ShaderModule): boolean {
+  return normalMappedShaders.has(shader)
+}
 
 /**
  * 创建写入四项观察空间表面数据的 GLSL ES 1.00 ShaderModule。
@@ -30,19 +36,20 @@ const producerShaders = new WeakSet<ShaderModule>()
  *
  * @returns 由调用者管理生命周期的新 ShaderModule。
  */
-export function createGBufferShaderModule(): ShaderModule {
+export function createGBufferShaderModule(mode?: 'hw3-normal-map'): ShaderModule {
   const shader = new ShaderModule({
-    name: 'GBuffer/view-space',
+    name: mode ? 'GBuffer/HW3 mapped normals' : 'GBuffer/view-space',
     language: 'glsl-es-100',
-    vertexSource,
-    fragmentSource,
+    vertexSource: mode ? caveVertex : vertexSource,
+    fragmentSource: mode ? caveFragment : fragmentSource,
     builtInUniforms: {
       modelMatrix: 'uModelMatrix',
       viewMatrix: 'uViewMatrix',
       projectionMatrix: 'uProjectionMatrix',
-      normalMatrix: 'uNormalMatrix'
+      ...(mode ? { worldNormalMatrix: 'uNormalMatrix' } : { normalMatrix: 'uNormalMatrix' })
     }
   })
+  if (mode) normalMappedShaders.add(shader)
   producerShaders.add(shader)
   return shader
 }
@@ -76,10 +83,9 @@ export function assertGBufferShaderModule(shader: ShaderModule): void {
  * 构造与释放本 Material 都不会 retain/release/dispose 这些借用资源。
  * 颜色源可以是 Texture2D 或颜色附件；常量颜色由调用者提供显式 1×1 纹理。
  *
- * 深度测试和写入决定保留哪个表面；less 固定本批深度比较规则。
+ * 默认材质使用 less。Cave 使用 less-equal，让共面片元按原始绘制顺序覆盖。
  * dither=false 表达数据输出不使用颜色量化抖动，不依赖上一笔 draw 的状态。
- * sRGB 输入的解码由纹理采样路径承担，此 shader 不再重复执行 pow。
- * 本批不处理透明度、法线贴图或光照，也不往材质中放入灯光参数。
+ * 默认颜色由纹理采样路径解码。HW3 接收原始字节，在 shader 中按 2.2 解码颜色并应用切线空间法线。
  *
  * @param shader - 与目标 GBufferPass 共享的、仍存活的工厂结果。
  * @param baseColorMap - 基础颜色的逻辑采样来源，不是原生 GPU handle。
@@ -90,20 +96,27 @@ export function assertGBufferShaderModule(shader: ShaderModule): void {
  */
 export function createGBufferMaterial(
   shader: ShaderModule,
-  baseColorMap: Texture2DSamplingSource
+  baseColorMap: Texture2DSamplingSource,
+  normalMap?: Texture2DSamplingSource
 ): Material {
   assertGBufferShaderModule(shader)
+  if (usesGBufferNormalMap(shader) !== (normalMap !== undefined)) {
+    throw new InvalidGBufferError('normalMap', 'must match the selected GBuffer shader')
+  }
   return new Material({
     shaderModule: shader,
     queue: 'opaque',
     state: {
       depthTest: true,
       depthWrite: true,
-      depthFunction: 'less',
-      cullMode: 'back',
+      depthFunction: normalMap ? 'less-equal' : 'less',
+      cullMode: normalMap ? 'none' : 'back',
       dither: false
     },
-    parameters: { uBaseColorMap: { type: 'texture2D', value: baseColorMap } }
+    parameters: {
+      uBaseColorMap: { type: 'texture2D', value: baseColorMap },
+      ...(normalMap ? { uNormalMap: { type: 'texture2D', value: normalMap } as const } : {})
+    }
   })
 }
 
@@ -115,7 +128,7 @@ export function createGBufferMaterial(
  * 调用方先通过 assertGBufferShaderModule 验证 Pass 使用的 shader。
  * 本函数检查材质引用的是同一个对象，而不是相同名称或相同源码。
  *
- * 可以手工构造 Material，但必须保持 opaque、depthTest/write、less 和
+ * 可以手工构造 Material，但必须保持 opaque、depthTest/write、对应变体的深度比较和
  * dither=false。cullMode 允许调用者选择，工厂默认值 back 不是强制限制。
  *
  * getParameter 只读取本地参数，不搜索 ParameterBlock。本批约定
@@ -147,12 +160,12 @@ export function requireGBufferBaseColorSource(
     material.queue !== 'opaque' ||
     !state.depthTest ||
     !state.depthWrite ||
-    state.depthFunction !== 'less' ||
+    state.depthFunction !== (usesGBufferNormalMap(shader) ? 'less-equal' : 'less') ||
     state.dither
   ) {
     throw new InvalidGBufferError(
       'material.state',
-      'requires opaque, depthTest/write, less and dither=false'
+      'requires opaque depth-writing material with the selected depth comparison and dither=false'
     )
   }
   const parameter = material.getParameter('uBaseColorMap')

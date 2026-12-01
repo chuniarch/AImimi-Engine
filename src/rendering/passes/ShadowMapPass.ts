@@ -18,6 +18,7 @@ import type { RenderPassContext } from './RenderPassContext'
 /** 借用已经创建的打包深度 ShaderModule，不转移其释放责任。 */
 export interface ShadowMapPassOptions {
   readonly depthShader: ShaderModule
+  readonly cullMode?: 'back' | 'none'
 }
 
 /** 全部视图先准备成功，再开始修改任何阴影目标的像素。 */
@@ -98,7 +99,7 @@ export class ShadowMapPass implements RenderPass {
         depthTest: true,
         depthWrite: true,
         depthFunction: 'less',
-        cullMode: 'back',
+        cullMode: options.cullMode ?? 'back',
         dither: false
       }
     })

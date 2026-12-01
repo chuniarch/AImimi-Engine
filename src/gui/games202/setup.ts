@@ -1,11 +1,14 @@
 import { openDeferredSceneSession } from '@/gui/games202/openDeferredSceneSession'
+import { mountHW3LightGUI } from './mountHW3LightGUI'
 import { logger } from '@/logging/Logger'
 import { mountOrbitCameraInput } from '@/rendering/controls/mountOrbitCameraInput'
 import { loadHW1Scene } from '@/scenes/games202/hw1/loadHW1Scene'
 import type { HW1SceneBuildResult } from '@/scenes/games202/hw1/createHW1Scene'
 import { loadHW2Scene, type HW2GUIOptions } from '@/scenes/games202/hw2/loadHW2Scene'
-import { loadHW3Scene } from '@/scenes/games202/hw3/cave/loadHW3Scene'
-import { loadHW4Scene } from '@/scenes/games202/hw4/loadHW4Scene'
+import { loadHW3BackendScene } from '@/scenes/games202/hw3/cave/loadHW3BackendScene'
+import { loadHW4BackendScene } from '@/scenes/games202/hw4/loadHW4BackendScene'
+import { CAVE_SCENE_CONFIG_GBUFFER } from '@/scenes/games202/hw3/cave/_config/caveSceneConfig'
+import { BALL_SCENE_CONFIG } from '@/scenes/games202/hw4/_config/ballSceneConfig'
 import type { SceneContext } from '@/scenes/types/SceneContext'
 import { mountDatGUI, unmountDatGUI } from '../_shared/mountGUI'
 import { Games202SceneSwitcher, HOMEWORK_NAMES, type HomeworkName } from './Games202SceneSwitcher'
@@ -181,7 +184,7 @@ function leaveRenderModeAfterFailedEntry(ctx: SceneContext, error: unknown, name
  * [DESIGN-WEIGHT:3][games202-serialized-handoff]
  *
  * 每次进入新作业前：旧会话清理成功 → Engine 允许旧模式 → 清空旧 pass。
- * HW1/HW2 只收到 ctx.engine，旧 HW3/4 才收到完整 SceneContext。
+ * 四个作业的场景会话都从 ctx.engine 安装到 Backend。
  * 根 GUI 会观察所有 Promise rejection；初次加载失败也保留错误面板和退出能力。
  */
 // TODO(games202-root-session-owner): Engine.loadScene 目前不接管 loader 返回的
@@ -212,7 +215,9 @@ export async function setupGames202HWSceneGUI(ctx: SceneContext): Promise<() => 
     async (name) => {
       switch (name) {
         case 'HW1':
-        case 'HW2': {
+        case 'HW2':
+        case 'HW3':
+        case 'HW4': {
           const version = requestVersion
           let active = true
 
@@ -238,20 +243,37 @@ export async function setupGames202HWSceneGUI(ctx: SceneContext): Promise<() => 
             stopOrbit = mountOrbitCameraInput(
               ctx.gl.canvas as HTMLCanvasElement,
               () => (active && !closed ? (ctx.engine.currentSceneBinding?.camera ?? null) : null),
-              { target: [0, 10, 0], minDistance: 1, maxDistance: 300, panSpeed: 0.8 }
+              name === 'HW4' || name === 'HW3'
+                ? {
+                    target:
+                      name === 'HW4'
+                        ? BALL_SCENE_CONFIG.cameraConfig.target
+                        : CAVE_SCENE_CONFIG_GBUFFER.cameraConfig.target,
+                    minDistance: 0.1,
+                    maxDistance: 1000,
+                    rotateSpeed: 0.3,
+                    panSpeed: 0.8
+                  }
+                : { target: [0, 10, 0], minDistance: 1, maxDistance: 300, panSpeed: 0.8 }
             )
           } catch (error) {
             leaveRenderModeAfterFailedEntry(ctx, error, name)
           }
 
-          let session: ReturnType<typeof loadHW2Scene> | ReturnType<typeof loadHW1Scene>
-          let currentHW1: () => HW1SceneBuildResult | null = () => null
-          let stopHW1GUI: (() => void) | null = null
+          let session: { ready: Promise<void>; dispose(): void }
+          let mountControls: () => (() => void) | null = () => null
+          let stopControls: (() => void) | null = null
           try {
             if (name === 'HW1') {
               const hw1 = loadHW1Scene(ctx.engine)
               session = hw1
-              currentHW1 = () => hw1.current
+              mountControls = () => hw1.current && mountHW1GUI(hw1.current, reportFailure)
+            } else if (name === 'HW3') {
+              const cave = loadHW3BackendScene(ctx.engine)
+              session = cave
+              mountControls = () => cave.current && mountHW3LightGUI(cave.current.light)
+            } else if (name === 'HW4') {
+              session = loadHW4BackendScene(ctx.engine)
             } else {
               session = loadHW2Scene(ctx.engine, (options) => mountHW2GUI(options, reportFailure))
             }
@@ -261,38 +283,33 @@ export async function setupGames202HWSceneGUI(ctx: SceneContext): Promise<() => 
             leaveRenderModeAfterFailedEntry(ctx, error, name)
           }
 
-          // 不 await 默认资源。立即交还退出能力；HW1 仅在成功安装且仍活动时挂控件。
+          // 不 await 默认资源。立即交还退出能力；仅在成功安装且仍活动时挂作业控件。
           void session.ready
             .then(() => {
               if (active && !closed && version === requestVersion) {
-                const hw1 = currentHW1()
-                if (hw1 !== null) stopHW1GUI = mountHW1GUI(hw1, reportFailure)
+                stopControls = mountControls()
                 state.status = name + ' 默认预设请求结束'
               }
             })
-            .catch(reportFailure)
+            .catch((error) => {
+              if (active && !closed && version === requestVersion) reportFailure(error)
+            })
 
           return () => {
             active = false
             // 输入先停止，随后即使设备清理失败，也不能再操纵退出中的相机。
             stopOrbit()
-            if (stopHW1GUI !== null) {
-              stopHW1GUI()
-              stopHW1GUI = null
+            if (stopControls !== null) {
+              stopControls()
+              stopControls = null
             }
             session.dispose()
           }
         }
 
-        // 独立实验入口，不替换旧 HW3/SSR，也不共享旧 Renderer。
+        // 可独立选择的 Lambert 教学场景。
         case 'Deferred/Lambert':
           return openDeferredSceneSession(ctx, reportFailure)
-
-        case 'HW3':
-          return loadHW3Scene(ctx)
-
-        case 'HW4':
-          return loadHW4Scene(ctx)
       }
     },
     () => {

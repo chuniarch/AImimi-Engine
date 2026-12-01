@@ -12,9 +12,8 @@ export type HomeworkName = (typeof HOMEWORK_NAMES)[number]
  * @remarks
  * [DESIGN-WEIGHT:3][games202-serialized-handoff]
  *
- * HW3/4 loader 不支持取消，且 await 后仍会修改 GPU，必须等它交还 disposer。
  * 尚未开始的过期选择可以跳过；已开始的 loader 必须完成并清理，不能假装取消。
- * HW1/HW2 loader 则立即交还会话 disposer，不把默认资产加载放进这个队列。
+ * 四个作业的 loader 立即交还会话 disposer，不把默认资产加载放进这个队列。
  */
 export class Games202SceneSwitcher {
   /** 队列尾永远恢复为 fulfilled；单次操作的原始 rejection 仍交给调用方。 */
@@ -30,7 +29,7 @@ export class Games202SceneSwitcher {
   private loadFailure: { readonly cause: unknown } | null = null
 
   /**
-   * @param load - 返回当前作业清理句柄；HW1/HW2 不在此等待 session.ready。
+   * @param load - 返回当前作业清理句柄；四个作业均不在此等待 session.ready。
    * @param beforeLoad - 清理成功后执行的设备模式校验与旧 pass 清理屏障。
    */
   constructor(

@@ -31,12 +31,12 @@ vi.mock('@/scenes/games202/hw2/loadHW2Scene', () => ({
   loadHW2Scene: ports.hw2
 }))
 
-vi.mock('@/scenes/games202/hw3/cave/loadHW3Scene', () => ({
-  loadHW3Scene: ports.hw3
+vi.mock('@/scenes/games202/hw3/cave/loadHW3BackendScene', () => ({
+  loadHW3BackendScene: ports.hw3
 }))
 
-vi.mock('@/scenes/games202/hw4/loadHW4Scene', () => ({
-  loadHW4Scene: ports.hw4
+vi.mock('@/scenes/games202/hw4/loadHW4BackendScene', () => ({
+  loadHW4BackendScene: ports.hw4
 }))
 
 vi.mock('@/logging/Logger', () => ({
@@ -113,6 +113,30 @@ describe('Games202 GUI wiring', () => {
     }
   }
 
+  it('HW4 installs a backend session and orbits the center of its ball array', async () => {
+    const gui = guiFixture()
+    const engine = {
+      assertLegacyMode: vi.fn(),
+      enterRenderMode: vi.fn(),
+      onLoopFailure: () => () => undefined
+    }
+    const ctx = {
+      engine,
+      renderer: { clearRenderPasses: vi.fn() },
+      gl: { canvas: {} }
+    } as unknown as SceneContext
+    ports.hw2.mockReturnValue({ ready: Promise.resolve(), dispose: vi.fn() })
+    const dispose = vi.fn()
+    ports.hw4.mockReturnValue({ ready: Promise.resolve(), dispose })
+    const close = await setupGames202HWSceneGUI(ctx)
+    gui.select('HW4')
+    await vi.waitFor(() => expect(ports.hw4).toHaveBeenCalledWith(engine))
+    expect(ports.orbit.mock.lastCall?.[2].target).toEqual([30, 0, 0])
+    expect(engine.enterRenderMode).toHaveBeenCalledTimes(2)
+    await close()
+    expect(dispose).toHaveBeenCalledOnce()
+  })
+
   /** HW1 与 HW2 使用同一个新 Engine 入口；pending I/O 不占住切换队列。 */
   it('HW1 只收到 Engine，加载 pending 时可退出，迟到 ready 不挂 GUI', async () => {
     const gui = guiFixture()
@@ -136,7 +160,11 @@ describe('Games202 GUI wiring', () => {
       current: null,
       dispose
     })
-    ports.hw3.mockResolvedValue(() => undefined)
+    ports.hw3.mockReturnValue({
+      ready: new Promise<void>(() => undefined),
+      current: null,
+      dispose: vi.fn()
+    })
     const close = await setupGames202HWSceneGUI(ctx)
     gui.select('HW1')
     await vi.waitFor(() => expect(gui.state.status).toBe('HW1 会话已打开'))
@@ -181,7 +209,11 @@ describe('Games202 GUI wiring', () => {
     } as unknown as SceneContext
     ports.hw2.mockReturnValue({ ready: Promise.resolve(), dispose: vi.fn() })
     ports.hw1.mockReturnValue({ ready: Promise.resolve(), current: { light, shadow }, dispose })
-    ports.hw3.mockResolvedValue(() => undefined)
+    ports.hw3.mockReturnValue({
+      ready: new Promise<void>(() => undefined),
+      current: null,
+      dispose: vi.fn()
+    })
     const close = await setupGames202HWSceneGUI(ctx)
     gui.select('HW1')
     await vi.waitFor(() => expect(ports.mount).toHaveBeenCalledTimes(2))
@@ -246,8 +278,10 @@ describe('Games202 GUI wiring', () => {
       }
     })
 
-    ports.hw3.mockResolvedValue(() => {
-      events.push('dispose HW3')
+    ports.hw3.mockReturnValue({
+      ready: new Promise<void>(() => undefined),
+      current: null,
+      dispose: () => events.push('dispose HW3')
     })
 
     const close = await setupGames202HWSceneGUI(ctx)
@@ -266,12 +300,21 @@ describe('Games202 GUI wiring', () => {
     })
 
     // 先打开渲染会话，再把 Engine 交给 HW2；退出由 HW2 会话自己清场。
-    expect(events).toEqual(['gate', 'clear', 'enter', 'load HW2', 'dispose HW2', 'gate', 'clear'])
+    expect(events).toEqual([
+      'gate',
+      'clear',
+      'enter',
+      'load HW2',
+      'dispose HW2',
+      'gate',
+      'clear',
+      'enter'
+    ])
 
     await close()
 
     expect(events.at(-1)).toBe('dispose HW3')
-    expect(ports.stopOrbit).toHaveBeenCalledTimes(1)
+    expect(ports.stopOrbit).toHaveBeenCalledTimes(2)
     expect(ports.unmount).toHaveBeenCalledTimes(1)
   })
 
@@ -343,7 +386,7 @@ describe('Games202 GUI wiring', () => {
     } as unknown as SceneContext
 
     let finishHW2!: () => void
-    let finishHW3!: (dispose: () => void) => void
+    let finishHW3!: () => void
 
     ports.hw2.mockReturnValue({
       ready: new Promise<void>((resolve) => {
@@ -352,23 +395,25 @@ describe('Games202 GUI wiring', () => {
       dispose: () => undefined
     })
 
-    ports.hw3.mockReturnValue(
-      new Promise<() => void>((resolve) => {
+    ports.hw3.mockReturnValue({
+      ready: new Promise<void>((resolve) => {
         finishHW3 = resolve
-      })
-    )
+      }),
+      current: null,
+      dispose: vi.fn()
+    })
 
     const close = await setupGames202HWSceneGUI(ctx)
     gui.select('HW3')
     await vi.waitFor(() => expect(ports.hw3).toHaveBeenCalledTimes(1))
     finishHW2()
     await Promise.resolve()
-    expect(gui.state.status).toBe('切换中')
+    expect(gui.state.status).toBe('HW3 会话已打开')
 
-    finishHW3(() => undefined)
+    finishHW3()
 
     await vi.waitFor(() => {
-      expect(gui.state.status).toBe('HW3 会话已打开')
+      expect(gui.state.status).toBe('HW3 默认预设请求结束')
     })
 
     await close()
@@ -392,7 +437,11 @@ describe('Games202 GUI wiring', () => {
       renderer: { clearRenderPasses: () => undefined }
     } as unknown as SceneContext
     ports.hw2.mockReturnValue({ ready: Promise.resolve(), dispose: () => undefined })
-    ports.hw3.mockResolvedValue(() => undefined)
+    ports.hw3.mockReturnValue({
+      ready: new Promise<void>(() => undefined),
+      current: null,
+      dispose: vi.fn()
+    })
     const close = await setupGames202HWSceneGUI(ctx)
     expect(ports.orbit).toHaveBeenCalledTimes(1)
     const [element, getCamera, options] = ports.orbit.mock.calls[0]!

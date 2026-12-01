@@ -25,7 +25,9 @@ vi.mock('@/rendering/controls/mountOrbitCameraInput', () => ({
 vi.mock('@/scenes/games202/deferred/loadDeferredScene', () => ({ loadDeferredScene: ports.load }))
 vi.mock('@/scenes/games202/hw1/loadHW1Scene', () => ({ loadHW1Scene: vi.fn() }))
 vi.mock('@/scenes/games202/hw2/loadHW2Scene', () => ({ loadHW2Scene: ports.hw2 }))
-vi.mock('@/scenes/games202/hw3/cave/loadHW3Scene', () => ({ loadHW3Scene: ports.hw3 }))
+vi.mock('@/scenes/games202/hw3/cave/loadHW3BackendScene', () => ({
+  loadHW3BackendScene: ports.hw3
+}))
 vi.mock('@/scenes/games202/hw4/loadHW4Scene', () => ({ loadHW4Scene: vi.fn() }))
 vi.mock('@/logging/Logger', () => ({ logger: { error: ports.error } }))
 
@@ -72,7 +74,11 @@ function fixture() {
   })
   ports.load.mockReturnValue({ ready: Promise.resolve(), current: { light }, dispose })
   ports.hw2.mockReturnValue({ ready: Promise.resolve(), dispose: vi.fn() })
-  ports.hw3.mockResolvedValue(() => undefined)
+  ports.hw3.mockReturnValue({
+    ready: new Promise<void>(() => undefined),
+    current: null,
+    dispose: vi.fn()
+  })
   ports.orbit.mockReturnValue(ports.stopOrbit)
   return {
     ctx,
@@ -90,8 +96,8 @@ function fixture() {
 describe('Deferred GUI entry', () => {
   beforeEach(() => vi.resetAllMocks())
 
-  /** 删除新 dispatch 或换掉旧 HW3 分支会失败；默认仍然是 HW2。 */
-  it('根入口保留默认 HW2 和旧 HW3，独立选择 Deferred/Lambert', async () => {
+  /** 删除新 dispatch 或换掉Cave HW3 分支会失败；默认仍然是 HW2。 */
+  it('根入口保留默认 HW2 和Cave HW3，独立选择 Deferred/Lambert', async () => {
     const f = fixture()
     const close = await setupGames202HWSceneGUI(f.ctx)
     expect(ports.hw2).toHaveBeenCalledOnce()
@@ -99,7 +105,7 @@ describe('Deferred GUI entry', () => {
     f.change('scene', 'Deferred/Lambert')
     await vi.waitFor(() => expect(ports.load).toHaveBeenCalledWith(f.engine))
     f.change('scene', 'HW3')
-    await vi.waitFor(() => expect(ports.hw3).toHaveBeenCalledWith(f.ctx))
+    await vi.waitFor(() => expect(ports.hw3).toHaveBeenCalledWith(f.engine))
     expect(f.dispose).toHaveBeenCalledOnce()
     await close()
   })
