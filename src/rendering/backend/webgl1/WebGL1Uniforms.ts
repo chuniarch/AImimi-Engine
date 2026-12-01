@@ -368,6 +368,21 @@ export class WebGL1Uniforms {
       case 'cameraPosition':
         return { type: 'vec3', value: view.cameraWorldPosition }
 
+      case 'worldNormalMatrix': {
+        /**
+         * [DESIGN-WEIGHT:3][normal-matrix-world-space]
+         * Ocean lighting compares world-space N/V/L. Camera rotation must not enter N.
+         * Keep normalMatrix's existing view-space contract unchanged.
+         */
+        const normal = new Float32Array(9)
+        mat3.fromMat4(normal, copyFloat32(item.worldMatrix, 16, 'modelMatrix'))
+        if (mat3.invert(normal, normal) === null) {
+          throw new InvalidMaterialError('worldNormalMatrix', 'model matrix is singular')
+        }
+        mat3.transpose(normal, normal)
+        return { type: 'mat3', value: Array.from(normal) }
+      }
+
       case 'normalMatrix': {
         /**
          * [DESIGN-WEIGHT:3][normal-matrix-view-space]

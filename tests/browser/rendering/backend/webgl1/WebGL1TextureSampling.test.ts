@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { DrawSubmission } from '@/rendering/backend/RenderBackend'
 import { WebGL1Backend } from '@/rendering/backend/webgl1/WebGL1Backend'
@@ -9,6 +9,7 @@ import { requireNonNull } from '@/rendering/core/requireNonNull'
 import { Geometry } from '@/rendering/resources/Geometry'
 import { Material } from '@/rendering/resources/Material'
 import { RenderTarget } from '@/rendering/resources/RenderTarget'
+import { createTextureSamplingBinding } from '@/rendering/resources/TextureSamplingBinding'
 import { RenderTargetBundle } from '@/rendering/resources/RenderTargetBundle'
 import { ShaderModule } from '@/rendering/resources/ShaderModule'
 import { DataTexture2D, ImageTexture2D } from '@/rendering/resources/Texture2D'
@@ -374,6 +375,51 @@ describe('WebGL1 texture sampling real GPU', () => {
     })
   })
 
+  it('same storage keeps correct nearest/linear pixels on sampler cache hits and misses', () => {
+    const f = fixture()
+    const output = f.target('nearest')
+    f.produce(output)
+    const texture = output.attachments.colors[0]!.texture
+    const consumer = f.consumer(texture, true)
+    const parameters = vi.spyOn(f.gl, 'texParameteri')
+    for (const filter of [
+      'nearest',
+      'nearest',
+      'linear',
+      'linear',
+      'nearest',
+      'nearest'
+    ] as const) {
+      consumer.setParameter('uMap', {
+        type: 'texture2D',
+        value: createTextureSamplingBinding(texture, { minFilter: filter, magFilter: filter })
+      })
+      f.consume(consumer, () => {
+        const actual = readPixel(f.gl, 16, 16)
+        const expected = filter === 'nearest' ? [255, 0, 0] : [159, 64, 64]
+        for (let channel = 0; channel < 3; channel++)
+          expect(Math.abs(actual[channel]! - expected[channel]!)).toBeLessThanOrEqual(2)
+      })
+    }
+    expect(parameters).toHaveBeenCalledTimes(8)
+  })
+
+  it('repeated native edits to an escaped legacy handle never produce stale sampler hits', () => {
+    const f = fixture()
+    const output = f.target('nearest')
+    f.produce(output)
+    const texture = output.attachments.colors[0]!.texture
+    const handle = f.backend.borrowSurfaceTexture(texture)
+    const consumer = f.consumer(texture, true)
+    for (let i = 0; i < 2; i++) {
+      f.gl.bindTexture(f.gl.TEXTURE_2D, handle)
+      f.gl.texParameteri(f.gl.TEXTURE_2D, f.gl.TEXTURE_MAG_FILTER, f.gl.LINEAR)
+      f.gl.texParameteri(f.gl.TEXTURE_2D, f.gl.TEXTURE_MIN_FILTER, f.gl.LINEAR)
+      f.gl.bindTexture(f.gl.TEXTURE_2D, null)
+      f.consume(consumer, () => expect(readPixel(f.gl, 16, 16)).toEqual([255, 0, 0, 255]))
+    }
+  })
+
   /** Given CPU 像素数组；When 同一来源重复 draw；Then 两次真实采样都保留四格颜色。 */
   it('DataTexture2D 经 Backend 上传并重复采样', () => {
     const f = fixture()
@@ -473,17 +519,27 @@ describe('WebGL1 texture sampling real GPU', () => {
       f.gl.getExtension('WEBGL_lose_context'),
       () => new Error('This acceptance test requires WEBGL_lose_context')
     )
+    const query = vi.spyOn(f.gl, 'getParameter')
+    const queriedSizeLimits = () =>
+      query.mock.calls.filter(
+        ([name]) => name === f.gl.MAX_TEXTURE_SIZE || name === f.gl.MAX_CUBE_MAP_TEXTURE_SIZE
+      )
     const output = f.target()
     const consumer = f.consumer(output.getColorAttachment(0))
     f.produce(output)
+    f.consume(consumer, () => expectScreenPattern(f.gl))
+    expect(queriedSizeLimits()).toEqual([])
     await triggerAndWait(f.canvas, 'webglcontextlost', () => extension.loseContext())
     expect(f.backend.ready).toBe(false)
     await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
     await triggerAndWait(f.canvas, 'webglcontextrestored', () => extension.restoreContext())
     expect(f.backend.ready).toBe(true)
     expect(f.backend.lastFailure).toBeNull()
+    expect(queriedSizeLimits()).toEqual([[f.gl.MAX_TEXTURE_SIZE], [f.gl.MAX_CUBE_MAP_TEXTURE_SIZE]])
+    query.mockClear()
     f.produce(output, true)
     f.consume(consumer, () => expectScreenPattern(f.gl, SWAPPED_COLORS))
+    expect(queriedSizeLimits()).toEqual([])
   }, 15000)
 
   /**

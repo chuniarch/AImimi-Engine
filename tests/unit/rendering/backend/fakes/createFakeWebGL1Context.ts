@@ -11,6 +11,8 @@ import { vi } from 'vitest'
  */
 export function createFakeWebGL1Context() {
   const constants = {
+    MAX_TEXTURE_SIZE: 0x0d33,
+    MAX_CUBE_MAP_TEXTURE_SIZE: 0x851c,
     MAX_VERTEX_ATTRIBS: 0x8869,
     MAX_TEXTURE_IMAGE_UNITS: 0x8872,
     MAX_VERTEX_TEXTURE_IMAGE_UNITS: 0x8b4c,
@@ -30,6 +32,8 @@ export function createFakeWebGL1Context() {
   } as const
   const extensions = new Map<string, unknown>()
   const limits = new Map<number, unknown>([
+    [constants.MAX_TEXTURE_SIZE, 4096],
+    [constants.MAX_CUBE_MAP_TEXTURE_SIZE, 2048],
     [constants.MAX_VERTEX_ATTRIBS, 8],
     [constants.MAX_TEXTURE_IMAGE_UNITS, 8],
     [constants.MAX_VERTEX_TEXTURE_IMAGE_UNITS, 0],

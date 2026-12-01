@@ -7,7 +7,7 @@ import type { RenderSurfaceScopeDescriptor } from './RenderSurface'
 export interface DrawSubmission {
   readonly item: RenderItem
   readonly view: ViewState
-  /** 指定标签后，Backend 检查提交前后的设备命令错误。 */
+  /** 设备错误检查使用的诊断标签；标签本身不启用检查，由 Backend 调试选项决定。 */
   readonly errorLabel?: string
 }
 

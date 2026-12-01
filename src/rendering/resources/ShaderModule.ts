@@ -28,6 +28,8 @@ interface ShaderModuleBaseOptions {
   readonly textureUsage?: Readonly<Record<string, ShaderTextureStage>>
   /** Requires EXT_shader_texture_lod; source must enable the extension itself. */
   readonly requiresShaderTextureLod?: boolean
+  /** Requires OES_standard_derivatives for fragment dFdx/dFdy/fwidth. */
+  readonly requiresStandardDerivatives?: boolean
   readonly name: string
 
   /** 完整 vertex shader 源码。 */
@@ -68,6 +70,7 @@ const BUILT_IN_UNIFORM_SEMANTICS = [
   'viewMatrix',
   'projectionMatrix',
   'normalMatrix',
+  'worldNormalMatrix',
   'cameraPosition'
 ] as const
 
@@ -188,6 +191,7 @@ function createBuiltInUniformSnapshot(
 export class ShaderModule extends Resource {
   public readonly textureUsage: Readonly<Record<string, ShaderTextureStage>>
   public readonly requiresShaderTextureLod: boolean
+  public readonly requiresStandardDerivatives: boolean
   /** 不依赖 constructor.name 的稳定资源诊断类型。 */
   protected readonly resourceType = 'ShaderModule'
 
@@ -255,6 +259,13 @@ export class ShaderModule extends Resource {
       typeof options.requiresShaderTextureLod !== 'boolean'
     )
       throw new InvalidShaderModuleError(shaderName, 'requiresShaderTextureLod must be boolean')
+    if (
+      options.requiresStandardDerivatives !== undefined &&
+      typeof options.requiresStandardDerivatives !== 'boolean'
+    ) {
+      throw new InvalidShaderModuleError(shaderName, 'requiresStandardDerivatives must be boolean')
+    }
+    this.requiresStandardDerivatives = options.requiresStandardDerivatives ?? false
     this.textureUsage = Object.freeze(Object.fromEntries(entries))
     this.requiresShaderTextureLod = options.requiresShaderTextureLod ?? false
     this.language = language

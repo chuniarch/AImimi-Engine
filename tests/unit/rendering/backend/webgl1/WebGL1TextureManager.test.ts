@@ -45,7 +45,12 @@ function setup(hooks: Partial<WebGL1TextureOwnerHooks> = {}, float = false, line
   const beforeDelete = vi.fn(() => undefined)
   const manager = new WebGL1TextureManager(
     fake.gl,
-    { textureFloat: float ? {} : null, textureFloatLinear: linear ? {} : null },
+    {
+      textureFloat: float ? {} : null,
+      textureFloatLinear: linear ? {} : null,
+      maxTextureSize: 4096,
+      maxCubeMapTextureSize: 4096
+    },
     generation,
     { invalidateState: () => undefined, assertAvailable: () => {}, beforeDelete, ...hooks }
   )

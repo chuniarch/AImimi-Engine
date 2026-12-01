@@ -45,6 +45,8 @@ function setup(float = false, linear = false) {
   const manager = new WebGL1TextureManager(
     fake.gl,
     {
+      maxTextureSize: 4096,
+      maxCubeMapTextureSize: 4096,
       textureFloat: float ? {} : null,
       textureFloatLinear: linear ? {} : null
     },

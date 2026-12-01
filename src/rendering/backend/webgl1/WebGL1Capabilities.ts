@@ -32,12 +32,16 @@ export interface WebGL1Capabilities {
    * null 不禁止 base-level 目标；实际组合仍须通过 framebuffer completeness。
    */
   readonly fboRenderMipmap: OES_fbo_render_mipmap | null
+  readonly standardDerivatives: OES_standard_derivatives | null
   readonly shaderTextureLod: EXT_shader_texture_lod | null
   readonly maxVertexTextureUnits: number
   readonly maxCombinedTextureUnits: number
   readonly maxVertexAttributes: number
   /** 片元阶段的纹理单元上限，来自 MAX_TEXTURE_IMAGE_UNITS。 */
   readonly maxTextureUnits: number
+  /** 当前 context 代次的像素尺寸上限；恢复后重新探测，资源校验直接复用。 */
+  readonly maxTextureSize: number
+  readonly maxCubeMapTextureSize: number
 }
 
 /** 不把 null、字符串或无效设备查询结果伪装成可用上限。 */
@@ -69,12 +73,15 @@ export function detectWebGL1Capabilities(gl: WebGLRenderingContext): WebGL1Capab
 
   const fboRenderMipmap = gl.getExtension('OES_fbo_render_mipmap')
 
+  const standardDerivatives = gl.getExtension('OES_standard_derivatives')
   const shaderTextureLod = gl.getExtension('EXT_shader_texture_lod')
   const maxVertexAttributes: unknown = gl.getParameter(gl.MAX_VERTEX_ATTRIBS)
   const maxTextureUnits: unknown = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)
 
   const maxVertexTextureUnits: unknown = gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)
   const maxCombinedTextureUnits: unknown = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)
+  const maxTextureSize: unknown = gl.getParameter(gl.MAX_TEXTURE_SIZE)
+  const maxCubeMapTextureSize: unknown = gl.getParameter(gl.MAX_CUBE_MAP_TEXTURE_SIZE)
   if (gl.isContextLost()) throw new WebGLContextLostError('detect capabilities')
   if (
     typeof maxVertexTextureUnits !== 'number' ||
@@ -87,6 +94,7 @@ export function detectWebGL1Capabilities(gl: WebGLRenderingContext): WebGL1Capab
     )
 
   return Object.freeze({
+    standardDerivatives,
     shaderTextureLod,
     maxVertexTextureUnits,
     maxCombinedTextureUnits: reqiurePositiveLimit(
@@ -102,6 +110,8 @@ export function detectWebGL1Capabilities(gl: WebGLRenderingContext): WebGL1Capab
     colorBufferFloat,
     fboRenderMipmap,
     maxVertexAttributes: reqiurePositiveLimit(maxVertexAttributes, 'MAX_VERTEX_ATTRIBS'),
-    maxTextureUnits: reqiurePositiveLimit(maxTextureUnits, 'MAX_TEXTURE_IMAGE_UNITS')
+    maxTextureUnits: reqiurePositiveLimit(maxTextureUnits, 'MAX_TEXTURE_IMAGE_UNITS'),
+    maxTextureSize: reqiurePositiveLimit(maxTextureSize, 'MAX_TEXTURE_SIZE'),
+    maxCubeMapTextureSize: reqiurePositiveLimit(maxCubeMapTextureSize, 'MAX_CUBE_MAP_TEXTURE_SIZE')
   })
 }

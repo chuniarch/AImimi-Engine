@@ -2,6 +2,8 @@ import { RenderTexture } from '@/rendering/resources/RenderTexture'
 import { UnsupportedRenderFeatureError } from '@/rendering/core/errors'
 import type { TextureSamplingBinding } from '@/rendering/resources/TextureSamplingBinding'
 import type { TextureResource } from '@/rendering/resources/TextureResource'
+import { createTextureSamplingBinding } from '@/rendering/resources/TextureSamplingBinding'
+import type { TextureSamplerDescriptor } from '@/rendering/resources/textureTypes'
 import {
   CleanupFailureError,
   WebGLBackendDisposedError,
@@ -16,6 +18,8 @@ import {
   type WebGL1StorageManagerHooks
 } from './WebGL1ResourceGeneration'
 import { assertTextureOperation, withTextureUploadState } from './WebGL1TextureUploadSupport'
+import { withTextureMipmapState } from './WebGL1TextureMipmapSupport'
+import { withTextureSamplingState } from './WebGL1TextureSamplingSupport'
 import { readWebGL1TextureSource, uploadWebGL1TextureSource } from './WebGL1TextureSourceUpload'
 import {
   allocateWebGL1RenderTexture,
@@ -43,6 +47,8 @@ interface Entry {
   record: WebGL1TextureResource | null
   unsubscribe: () => void
   dependencyReleased: boolean
+  sampler: Readonly<TextureSamplerDescriptor> | null
+  samplerExternallyMutable: boolean
 }
 
 /**
@@ -96,27 +102,55 @@ export class WebGL1TextureManager {
     }
   }
 
-  /** Borrow the unique storage and apply this draw's sampler without uploading again. */
+  /** Legacy GL access can change sampler parameters without going through this manager. */
+  invalidateSamplerCache(): void {
+    for (const entry of this.entries.values()) entry.sampler = null
+  }
+
+  /** An escaped handle stays uncached for its lifetime, including subsequent legacy uses. */
+  borrowForLegacySampling(texture: TextureResource): WebGLTexture {
+    const record = this.sample(createTextureSamplingBinding(texture))
+    const entry = this.entries.get(texture)!
+    entry.samplerExternallyMutable = true
+    entry.sampler = null
+    return record.handle
+  }
+
+  /**
+   * Cache parameters on the concrete storage, never on a texture unit or binding wrapper.
+   * A hit skips sampler mutation and its GL queries; all preflight/lifecycle guards remain.
+   * Misses retain checked apply/restore. Only complete success publishes a new snapshot.
+   */
   sample(binding: TextureSamplingBinding): WebGL1TextureResource {
     this.validateSampling(binding)
     const record = this.get(binding.texture)
+    this.assertRecordUsable(record)
+    const entry = this.entries.get(binding.texture)!
+    const sampler = binding.sampler
+    const previous = entry.sampler
+    if (
+      !entry.samplerExternallyMutable &&
+      previous !== null &&
+      previous.wrapS === sampler.wrapS &&
+      previous.wrapT === sampler.wrapT &&
+      previous.minFilter === sampler.minFilter &&
+      previous.magFilter === sampler.magFilter
+    )
+      return record
+
+    // Partial application or restoration failure must not leave the old snapshot trusted.
+    entry.sampler = null
     const gl = this.gl
     try {
-      withTextureUploadState(gl, record.target, this.generation, () => {
+      withTextureSamplingState(gl, record.target, this.generation, binding.texture.label, () => {
         this.assertRecordUsable(record)
         gl.bindTexture(record.target, record.handle)
         applyWebGL1TextureSampler(gl, record.target, binding.sampler, () =>
           this.assertRecordUsable(record)
         )
-        const error = gl.getError()
-        if (error !== gl.NO_ERROR)
-          throw new WebGLOperationError(
-            'sample',
-            binding.texture.label,
-            'sampler application failed'
-          )
       })
       this.assertRecordUsable(record)
+      if (!entry.samplerExternallyMutable) entry.sampler = Object.freeze({ ...sampler })
       return record
     } finally {
       this.hooks.invalidateState()
@@ -142,18 +176,14 @@ export class WebGL1TextureManager {
     const record = this.get(texture)
     const gl = this.gl
     try {
-      withTextureUploadState(gl, record.target, this.generation, () => {
+      withTextureMipmapState(gl, record.target, this.generation, texture.label, () => {
         this.assertRecordUsable(record)
         gl.bindTexture(record.target, record.handle)
         this.assertRecordUsable(record)
+        assertTextureOperation(gl, 'bind mipmap texture', texture.label)
+        this.assertRecordUsable(record)
         gl.generateMipmap(record.target)
         this.assertRecordUsable(record)
-        if (gl.getError() !== gl.NO_ERROR)
-          throw new WebGLOperationError(
-            'generate mipmaps',
-            texture.label,
-            'mipmap generation failed'
-          )
       })
       this.assertRecordUsable(record)
     } finally {
@@ -184,7 +214,9 @@ export class WebGL1TextureManager {
       busy: true,
       record: null,
       unsubscribe: () => {},
-      dependencyReleased: false
+      dependencyReleased: false,
+      sampler: null,
+      samplerExternallyMutable: false
     }
     this.entries.set(texture, entry)
     const gl = this.gl
@@ -257,6 +289,7 @@ export class WebGL1TextureManager {
       check()
       if (entry.record === null) throw new WebGLResourceCreationError('texture', entry.label)
       entry.phase = 'ready'
+      entry.sampler = Object.freeze({ ...sampler })
       return entry.record
     } catch (cause) {
       entry.phase = 'retiring'

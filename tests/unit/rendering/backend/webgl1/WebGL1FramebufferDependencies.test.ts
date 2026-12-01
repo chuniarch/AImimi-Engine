@@ -293,13 +293,13 @@ describe('migrated lifecycle regressions', () => {
     const f = fixture(),
       query = f.api.getParameter.getMockImplementation()!
     f.api.getParameter.mockImplementation((n) => {
-      if (n === f.gl.MAX_TEXTURE_SIZE) {
+      if (n === f.gl.MAX_RENDERBUFFER_SIZE) {
         f.setLost(true)
         return null
       }
       return query(n)
     })
-    expect(() => f.targets.get(target())).toThrow(WebGLContextLostError)
+    expect(() => f.targets.get(target([texture()], depth()))).toThrow(WebGLContextLostError)
     expect(f.api.createTexture).not.toHaveBeenCalled()
     expect(f.api.createFramebuffer).not.toHaveBeenCalled()
   })

@@ -7,11 +7,11 @@ import type {
 } from '@/rendering/resources/textureTypes'
 import type { WebGL1Capabilities } from './WebGL1Capabilities'
 import type { WebGL1TextureSourceSnapshot } from './WebGL1TextureSourceUpload'
-import { assertTextureOperation, requireTextureLimit } from './WebGL1TextureUploadSupport'
+import { assertTextureOperation } from './WebGL1TextureUploadSupport'
 
 export type WebGL1TextureCapabilities = Pick<
   WebGL1Capabilities,
-  'textureFloat' | 'textureFloatLinear'
+  'textureFloat' | 'textureFloatLinear' | 'maxTextureSize' | 'maxCubeMapTextureSize'
 >
 
 /**
@@ -34,9 +34,7 @@ export function validateWebGL1TextureStorage(
   }
   const { width, height, storage, colorSpace, dimension, mipLevelCount } = descriptor
   const cube = dimension === 'cube'
-  const maximum = cube
-    ? requireTextureLimit(gl, gl.MAX_CUBE_MAP_TEXTURE_SIZE, 'MAX_CUBE_MAP_TEXTURE_SIZE')
-    : requireTextureLimit(gl, gl.MAX_TEXTURE_SIZE, 'MAX_TEXTURE_SIZE')
+  const maximum = cube ? capabilities.maxCubeMapTextureSize : capabilities.maxTextureSize
   if (width > maximum || height > maximum) unsupported('pixel dimensions exceed device limit')
   const pot = Number.isInteger(Math.log2(width)) && Number.isInteger(Math.log2(height))
   if (

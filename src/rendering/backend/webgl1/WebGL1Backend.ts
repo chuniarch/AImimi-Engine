@@ -24,6 +24,12 @@ import { WebGL1Uniforms } from './WebGL1Uniforms'
 import { WebGL1SurfaceScope } from './WebGL1SurfaceScope'
 import { assertTextureOperation } from './WebGL1TextureUploadSupport'
 
+/** WebGL1 的诊断策略；不改变资源创建、反馈别名和 context 生命周期检查。 */
+export interface WebGL1BackendOptions {
+  /** 每次 draw 前后同步查询 GL error。默认关闭；开启会显著影响提交性能。 */
+  readonly debugDrawErrors?: boolean
+}
+
 interface Generation {
   readonly capabilities: WebGL1Capabilities
   readonly commands: WebGLRenderingContext
@@ -48,6 +54,7 @@ export class WebGL1Backend implements RenderBackend {
   private readonly canvas: HTMLCanvasElement
   private readonly gl: WebGLRenderingContext
   private readonly lifecycle: WebGLContextLifecycle
+  private readonly debugDrawErrors: boolean
 
   private generation: Generation
   private disposedValue = false
@@ -65,9 +72,11 @@ export class WebGL1Backend implements RenderBackend {
   constructor(
     canvas: HTMLCanvasElement,
     label = 'WebGL1Backend',
-    attributes: WebGLContextAttributes = {}
+    attributes: WebGLContextAttributes = {},
+    options: WebGL1BackendOptions = {}
   ) {
     this.canvas = canvas
+    this.debugDrawErrors = options.debugDrawErrors === true
     const gl = canvas.getContext('webgl', {
       alpha: false,
       depth: true,
@@ -205,6 +214,29 @@ export class WebGL1Backend implements RenderBackend {
     this.requireGeneration('finish mipmaps')
   }
 
+  /** Boundary used when the legacy forward renderer shares this context between compute steps. */
+  beginLegacyCompute(): void {
+    const generation = this.requireGeneration('begin legacy compute')
+    this.assertOutsideScope(generation, 'begin legacy compute')
+    generation.resources.textures.invalidateSamplerCache()
+    generation.state.invalidate()
+  }
+
+  endLegacyCompute(): void {
+    const generation = this.requireGeneration('end legacy compute')
+    this.assertOutsideScope(generation, 'end legacy compute')
+    generation.resources.textures.invalidateSamplerCache()
+    generation.resources.vertexInputs.unbind()
+    generation.state.invalidate()
+  }
+
+  /** Borrow for a legacy sampler. Restore the surface sampler after base-level history reads. */
+  borrowSurfaceTexture(texture: RenderTexture): WebGLTexture {
+    const generation = this.requireGeneration('borrow surface texture')
+    this.assertOutsideScope(generation, 'borrow surface texture')
+    return generation.resources.textures.borrowForLegacySampling(texture)
+  }
+
   /** Scope 负责目标绑定、入口清除，以及正常/异常/嵌套退出时的 surface 恢复。 */
   withRenderSurface(descriptor: RenderSurfaceScopeDescriptor, callback: () => undefined): void {
     this.requireGeneration('enter render surface').scope.run(descriptor, callback)
@@ -233,8 +265,8 @@ export class WebGL1Backend implements RenderBackend {
     }
 
     const { geometry, material } = submission.item
-    const { errorLabel } = submission
-    if (errorLabel !== undefined) {
+    const errorLabel = submission.errorLabel ?? material.shaderModule.name
+    if (this.debugDrawErrors) {
       assertTextureOperation(generation.commands, 'before draw', errorLabel)
     }
 
@@ -243,6 +275,15 @@ export class WebGL1Backend implements RenderBackend {
       generation.capabilities.shaderTextureLod === null
     ) {
       throw new UnsupportedRenderFeatureError('shader LOD', 'EXT_shader_texture_lod is required')
+    }
+    if (
+      material.shaderModule.requiresStandardDerivatives &&
+      generation.capabilities.standardDerivatives === null
+    ) {
+      throw new UnsupportedRenderFeatureError(
+        'shader derivatives',
+        'OES_standard_derivatives is required'
+      )
     }
     const program = generation.resources.programs.get(material.shaderModule)
     const buffers = generation.resources.geometries.get(geometry)
@@ -273,7 +314,7 @@ export class WebGL1Backend implements RenderBackend {
     }
 
     this.assertCurrentDraw(generation)
-    if (errorLabel !== undefined) {
+    if (this.debugDrawErrors) {
       assertTextureOperation(generation.commands, 'draw', errorLabel)
     }
   }

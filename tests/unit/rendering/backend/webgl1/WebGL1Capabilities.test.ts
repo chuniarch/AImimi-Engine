@@ -13,7 +13,7 @@ import { createFakeWebGL1Context } from '../fakes/createFakeWebGL1Context'
  */
 describe('WebGL1Capabilities', () => {
   /** 扩展缺失是合法结果；字符串拼错或查询错 limit 都会使本测试失败。 */
-  it('查询九个扩展和四个上限，冻结快照但不冻结扩展对象', () => {
+  it('查询十个扩展和六个上限，冻结快照但不冻结扩展对象', () => {
     const fake = createFakeWebGL1Context()
     const vaoExtension = { label: 'context-A-vao' }
     fake.extensions.set('OES_vertex_array_object', vaoExtension)
@@ -29,13 +29,16 @@ describe('WebGL1Capabilities', () => {
       'OES_texture_float_linear',
       'WEBGL_color_buffer_float',
       'OES_fbo_render_mipmap',
+      'OES_standard_derivatives',
       'EXT_shader_texture_lod'
     ])
     expect(fake.calls.getParameter.mock.calls).toEqual([
       [fake.gl.MAX_VERTEX_ATTRIBS],
       [fake.gl.MAX_TEXTURE_IMAGE_UNITS],
       [fake.gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS],
-      [fake.gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS]
+      [fake.gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS],
+      [fake.gl.MAX_TEXTURE_SIZE],
+      [fake.gl.MAX_CUBE_MAP_TEXTURE_SIZE]
     ])
     expect(result).toEqual({
       vertexArrayObject: vaoExtension,
@@ -48,8 +51,11 @@ describe('WebGL1Capabilities', () => {
       fboRenderMipmap: null,
       maxVertexAttributes: 16,
       maxTextureUnits: 8,
+      maxTextureSize: 4096,
+      maxCubeMapTextureSize: 2048,
       maxVertexTextureUnits: 0,
       maxCombinedTextureUnits: 8,
+      standardDerivatives: null,
       shaderTextureLod: null
     })
     expect(result.vertexArrayObject).toBe(vaoExtension)
@@ -69,10 +75,16 @@ describe('WebGL1Capabilities', () => {
 
     a.extensions.set('OES_element_index_uint', newExtension)
     a.limits.set(a.gl.MAX_TEXTURE_IMAGE_UNITS, 16)
+    a.limits.set(a.gl.MAX_TEXTURE_SIZE, 1024)
+    a.limits.set(a.gl.MAX_CUBE_MAP_TEXTURE_SIZE, 512)
     const fresh = detectWebGL1Capabilities(a.gl)
     expect(fresh).not.toBe(old)
     expect(fresh.elementIndexUint).toBe(newExtension)
     expect(fresh.maxTextureUnits).toBe(16)
+    expect([fresh.maxTextureSize, fresh.maxCubeMapTextureSize]).toEqual([1024, 512])
+    expect([old.maxTextureSize, old.maxCubeMapTextureSize]).toEqual([4096, 2048])
+    const other = detectWebGL1Capabilities(b.gl)
+    expect([other.maxTextureSize, other.maxCubeMapTextureSize]).toEqual([4096, 2048])
     expect(old.elementIndexUint).toBe(oldExtension)
     expect(old.maxTextureUnits).toBe(8)
   })
@@ -128,17 +140,19 @@ describe('WebGL1Capabilities', () => {
     expect(() => detectWebGL1Capabilities(fake.gl)).toThrow(WebGLContextLostError)
   })
 
-  /** 两个设备上限分别验证；不能靠强制类型转换吞掉不合法查询结果。 */
-  it.each(['MAX_VERTEX_ATTRIBS', 'MAX_TEXTURE_IMAGE_UNITS'] as const)(
-    '拒绝 %s 的非法值',
-    (name) => {
-      const fake = createFakeWebGL1Context()
-      for (const value of [null, '8', 0, -1, 1.5, NaN, Infinity]) {
-        fake.limits.set(fake.gl[name], value)
-        expect(() => detectWebGL1Capabilities(fake.gl)).toThrow(UnsupportedRenderFeatureError)
-      }
+  /** 各设备上限分别验证；不能靠强制类型转换吞掉不合法查询结果。 */
+  it.each([
+    'MAX_VERTEX_ATTRIBS',
+    'MAX_TEXTURE_IMAGE_UNITS',
+    'MAX_TEXTURE_SIZE',
+    'MAX_CUBE_MAP_TEXTURE_SIZE'
+  ] as const)('拒绝 %s 的非法值', (name) => {
+    const fake = createFakeWebGL1Context()
+    for (const value of [null, '8', 0, -1, 1.5, NaN, Infinity]) {
+      fake.limits.set(fake.gl[name], value)
+      expect(() => detectWebGL1Capabilities(fake.gl)).toThrow(UnsupportedRenderFeatureError)
     }
-  )
+  })
 })
 
 /** [DESIGN-WEIGHT:3][texture-write-view-subresource] */
@@ -185,3 +199,19 @@ it('keeps explicit shader LOD independent of framebuffer mip attachment', () => 
   expect(detectWebGL1Capabilities(f.gl).shaderTextureLod).toBe(lod)
   expect(detectWebGL1Capabilities(f.gl).fboRenderMipmap).toBeNull()
 })
+
+it.each(['MAX_TEXTURE_SIZE', 'MAX_CUBE_MAP_TEXTURE_SIZE'] as const)(
+  'loss during %s probing prevents publishing a valid capability snapshot',
+  (name) => {
+    const fake = createFakeWebGL1Context()
+    const query = fake.calls.getParameter.getMockImplementation()!
+    fake.calls.getParameter.mockImplementation((pname) => {
+      if (pname === fake.gl[name]) {
+        fake.setLost(true)
+        return null
+      }
+      return query(pname)
+    })
+    expect(() => detectWebGL1Capabilities(fake.gl)).toThrow(WebGLContextLostError)
+  }
+)

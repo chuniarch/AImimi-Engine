@@ -41,12 +41,17 @@ function dataTexture(width = 2, height = 2, options: Partial<TextureOptions> = {
 }
 
 /** 仅替换 GL 边界；CPU 资源、生命周期和 Manager 均为真实实现。 */
-function setup(float = false, linear = false) {
+function setup(float = false, linear = false, maxTextureSize = 4096) {
   const fake = createFakeWebGL1TextureContext()
   const invalidateState = vi.fn(() => undefined)
   const manager = new WebGL1TextureManager(
     fake.gl,
-    { textureFloat: float ? {} : null, textureFloatLinear: linear ? {} : null },
+    {
+      textureFloat: float ? {} : null,
+      textureFloatLinear: linear ? {} : null,
+      maxTextureSize,
+      maxCubeMapTextureSize: 4096
+    },
     new WebGL1ResourceGeneration(fake.gl),
     { invalidateState, assertAvailable: () => {}, beforeDelete: () => undefined }
   )
@@ -120,8 +125,7 @@ describe('WebGL1TextureManager', () => {
   it('图片上传使用真实像素尺寸和图片重载，借用 Bitmap 不 close', () => {
     vi.stubGlobal('HTMLImageElement', TestImage)
     vi.stubGlobal('ImageBitmap', TestBitmap)
-    const f = setup()
-    f.parameters.set(f.gl.MAX_TEXTURE_SIZE, 4)
+    const f = setup(false, false, 4)
     const image = new TestImage()
     const bitmap = new TestBitmap()
     f.manager.get(imageTexture(image))
@@ -195,8 +199,7 @@ describe('WebGL1TextureManager', () => {
     [5, 2],
     [2, 5]
   ])('拒绝超过 MAX_TEXTURE_SIZE 的 %ix%i', (width, height) => {
-    const f = setup()
-    f.parameters.set(f.gl.MAX_TEXTURE_SIZE, 4)
+    const f = setup(false, false, 4)
     expect(() => f.manager.get(dataTexture(width, height))).toThrow(UnsupportedRenderFeatureError)
     expect(f.api.createTexture).not.toHaveBeenCalled()
   })
@@ -364,7 +367,12 @@ describe('WebGL1TextureManager', () => {
     expect(() => f.manager.get(cpu)).toThrow(WebGLContextLostError)
     const next = new WebGL1TextureManager(
       f.gl,
-      { textureFloat: null, textureFloatLinear: null },
+      {
+        textureFloat: null,
+        textureFloatLinear: null,
+        maxTextureSize: 4096,
+        maxCubeMapTextureSize: 4096
+      },
       new WebGL1ResourceGeneration(f.gl),
       {
         invalidateState: f.invalidateState,

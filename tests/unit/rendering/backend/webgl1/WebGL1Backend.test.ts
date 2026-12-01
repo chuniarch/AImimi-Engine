@@ -1,6 +1,6 @@
 import { RenderTargetBundle } from '@/rendering/resources/RenderTargetBundle'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { WebGL1Backend } from '@/rendering/backend/webgl1/WebGL1Backend'
+import { WebGL1Backend, type WebGL1BackendOptions } from '@/rendering/backend/webgl1/WebGL1Backend'
 import type { DrawSubmission } from '@/rendering/backend/RenderBackend'
 import {
   InvalidMaterialError,
@@ -31,13 +31,13 @@ const IDENTITY: Mat4Tuple = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
  * 只把浏览器 GL 边界替换为协议假对象；ShaderModule、Material、Geometry
  * 以及 Backend 内的所有 Manager 均使用正式实现。
  */
-function createFixture(indexed = false) {
+function createFixture(indexed = false, options: WebGL1BackendOptions = {}) {
   const fake = createFakeWebGL1BackendContext()
 
   // 此 shader 没有 active uniform；三角形只验证 Backend 的故障路径。
   fake.vertex.uniforms.splice(0)
 
-  const backend = new WebGL1Backend(fake.canvas, 'backend-fault-test')
+  const backend = new WebGL1Backend(fake.canvas, 'backend-fault-test', {}, options)
   const shader = new ShaderModule({
     name: 'fault-triangle',
     language: 'glsl-es-100',
@@ -679,3 +679,88 @@ function legacyTarget(
   owners.set(owner.target, owner)
   return owner.target
 }
+
+describe('WebGL1Backend draw error diagnostics', () => {
+  it.each([false, true])(
+    '默认关闭：标签不增加逐 draw 查错，保留顶点输入检查，indexed=%s',
+    (indexed) => {
+      const f = createFixture(indexed)
+      f.draw() // 冷资源检查仍允许查询；这里只测资源已就绪的提交。
+      f.fake.calls.getError.mockClear()
+      f.backend.withRenderSurface({ surface: { kind: 'default-framebuffer' } }, () => {
+        f.backend.draw({ ...f.submission, errorLabel: 'ocean/ifft/stage-3' })
+      })
+      // fake 使用 manual 顶点输入：prepare/configure 各检查一次，仍须保留。
+      expect(f.fake.calls.getError).toHaveBeenCalledTimes(2)
+      const draw = indexed ? f.fake.calls.drawElements : f.fake.calls.drawArrays
+      expect(draw).toHaveBeenCalledTimes(2)
+      expect(f.fake.calls.getError.mock.invocationCallOrder.at(-1)!).toBeLessThan(
+        draw.mock.invocationCallOrder.at(-1)!
+      )
+    }
+  )
+
+  it.each([false, true])('显式开启：无标签的热 draw 同样检查前后错误，indexed=%s', (indexed) => {
+    const f = createFixture(indexed, { debugDrawErrors: true })
+    f.draw()
+    f.fake.calls.getError.mockClear()
+    f.draw()
+    // 两次顶点输入检查 + 两次可选的 draw 检查。
+    expect(f.fake.calls.getError).toHaveBeenCalledTimes(4)
+    const draw = indexed ? f.fake.calls.drawElements : f.fake.calls.drawArrays
+    const order = draw.mock.invocationCallOrder.at(-1)!
+    expect(f.fake.calls.getError.mock.invocationCallOrder[0]).toBeLessThan(order)
+    expect(f.fake.calls.getError.mock.invocationCallOrder.at(-1)!).toBeGreaterThan(order)
+  })
+
+  it('开启后，前置错误阻止 draw 并保留提交标签', () => {
+    const f = createFixture(false, { debugDrawErrors: true })
+    f.draw()
+    f.fake.vertex.setError(f.fake.gl.INVALID_OPERATION)
+    expect(() =>
+      f.backend.withRenderSurface({ surface: { kind: 'default-framebuffer' } }, () => {
+        f.backend.draw({ ...f.submission, errorLabel: 'ocean/ifft/stage-3' })
+      })
+    ).toThrow('before draw failed for ocean/ifft/stage-3')
+    expect(f.fake.calls.drawArrays).toHaveBeenCalledTimes(1)
+    expect(f.fake.readSurface().framebuffer).toBe(f.fake.outerFramebuffer)
+  })
+
+  it.each([undefined, 'ocean/ifft/stage-3'])('开启后捕获 draw 错误，标签=%s', (errorLabel) => {
+    const f = createFixture(false, { debugDrawErrors: true })
+    f.draw()
+    f.fake.calls.drawArrays.mockImplementationOnce(() => {
+      f.fake.vertex.setError(f.fake.gl.INVALID_OPERATION)
+    })
+    expect(() =>
+      f.backend.withRenderSurface({ surface: { kind: 'default-framebuffer' } }, () => {
+        f.backend.draw({ ...f.submission, ...(errorLabel === undefined ? {} : { errorLabel }) })
+      })
+    ).toThrow('draw failed for ' + (errorLabel ?? 'fault-triangle'))
+    expect(f.fake.readSurface().framebuffer).toBe(f.fake.outerFramebuffer)
+  })
+
+  it('默认关闭仍捕获纹理上传的 GL 错误，不提交 draw', () => {
+    const f = createFixture()
+    useSamplingSource(f, samplingTexture())
+    f.fake.texture.api.texImage2D.mockImplementationOnce(() => {
+      f.fake.texture.setError(f.fake.gl.OUT_OF_MEMORY)
+    })
+    expect(() => f.draw()).toThrow(WebGLOperationError)
+    expect(f.fake.calls.drawArrays).not.toHaveBeenCalled()
+    expect(f.fake.readSurface().framebuffer).toBe(f.fake.outerFramebuffer)
+  })
+
+  it('构造时复制开关，context 恢复后仍保持开启', () => {
+    const options = { debugDrawErrors: true }
+    const f = createFixture(false, options)
+    options.debugDrawErrors = false
+    f.draw()
+    f.fake.loseContext()
+    f.fake.restoreContext()
+    f.draw() // 恢复后的资源冷路径。
+    f.fake.calls.getError.mockClear()
+    f.draw()
+    expect(f.fake.calls.getError).toHaveBeenCalledTimes(4)
+  })
+})

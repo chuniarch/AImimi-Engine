@@ -45,7 +45,10 @@ function setup(withOES = true) {
     fboRenderMipmap: null,
     maxVertexTextureUnits: 0,
     maxCombinedTextureUnits: 8,
+    standardDerivatives: null,
     shaderTextureLod: null,
+    maxTextureSize: 4096,
+    maxCubeMapTextureSize: 4096,
     maxTextureUnits: 8
   }
   const hooks = { invalidateState: vi.fn(() => undefined) }

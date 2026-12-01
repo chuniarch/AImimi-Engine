@@ -26,7 +26,9 @@ function createFixture(
     vertex?: number
     fragment?: number
     combined?: number
+    maxCubeMapTextureSize?: number
     extensions?: string[]
+    debugDrawErrors?: boolean
   } = {}
 ) {
   const fake = createFakeWebGL1BackendContext()
@@ -52,6 +54,8 @@ function createFixture(
       return options.fragment
     if (name === fake.gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS && options.combined !== undefined)
       return options.combined
+    if (name === fake.gl.MAX_CUBE_MAP_TEXTURE_SIZE && options.maxCubeMapTextureSize !== undefined)
+      return options.maxCubeMapTextureSize
     return parameter(name)
   })
   const extension = fake.calls.getExtension.getMockImplementation()!
@@ -61,7 +65,14 @@ function createFixture(
   // 此 shader 没有 active uniform；三角形只验证 Backend 的故障路径。
   fake.vertex.uniforms.splice(0)
 
-  const backend = new WebGL1Backend(fake.canvas, 'backend-fault-test')
+  const backend = new WebGL1Backend(
+    fake.canvas,
+    'backend-fault-test',
+    {},
+    {
+      debugDrawErrors: options.debugDrawErrors === true
+    }
+  )
   const shader = new ShaderModule({
     name: 'fault-triangle',
     language: 'glsl-es-100',
@@ -776,15 +787,10 @@ it.each([...hdrCubeExtensions, 'device limit'])(
   'environment bake: rejects unavailable %s before entering the +X draw',
   (unavailable) => {
     const f = createFixture(false, false, false, {
-      extensions: hdrCubeExtensions.filter((name) => name !== unavailable)
+      extensions: hdrCubeExtensions.filter((name) => name !== unavailable),
+      maxCubeMapTextureSize: unavailable === 'device limit' ? 2 : undefined
     })
     const target = hdrCubeFace()
-    if (unavailable === 'device limit') {
-      const parameter = f.fake.calls.getParameter.getMockImplementation()!
-      f.fake.calls.getParameter.mockImplementation((name) =>
-        name === f.fake.gl.MAX_CUBE_MAP_TEXTURE_SIZE ? 2 : parameter(name)
-      )
-    }
     const entry = f.fake.readSurface()
     const draw = vi.fn(() => {
       f.backend.draw(f.submission)
@@ -825,7 +831,10 @@ it('environment bake: rejects incomplete +X FBO, restores surface, then retries'
 })
 
 it('environment bake: a checked draw identifies the face that raised a GL error', () => {
-  const f = createFixture(false, false, false, { extensions: hdrCubeExtensions })
+  const f = createFixture(false, false, false, {
+    extensions: hdrCubeExtensions,
+    debugDrawErrors: true
+  })
   const target = hdrCubeFace()
   const entry = f.fake.readSurface()
   f.fake.calls.drawArrays.mockImplementationOnce(() => {
@@ -837,4 +846,21 @@ it('environment bake: a checked draw identifies the face that raised a GL error'
     })
   ).toThrow(/environment\/base\/positive-x\/mip0.*GL error 0x502/)
   expect(f.fake.readSurface()).toEqual(entry)
+})
+
+it('rejects missing standard derivatives before compiling the ocean shader', () => {
+  const f = createFixture(false, false, false, { shader: { requiresStandardDerivatives: true } })
+  expect(() => f.draw()).toThrow(/OES_standard_derivatives/)
+  expect(f.fake.gl.createShader).not.toHaveBeenCalled()
+})
+it('renegotiates standard derivatives after context restoration', () => {
+  const f = createFixture(false, false, false, {
+    shader: { requiresStandardDerivatives: true },
+    extensions: ['OES_standard_derivatives']
+  })
+  expect(() => f.draw()).not.toThrow()
+  f.fake.loseContext()
+  f.fake.calls.getExtension.mockImplementation(() => null)
+  f.fake.restoreContext()
+  expect(() => f.draw()).toThrow(/OES_standard_derivatives/)
 })

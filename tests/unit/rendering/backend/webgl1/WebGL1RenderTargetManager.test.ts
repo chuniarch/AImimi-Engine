@@ -109,15 +109,20 @@ describe('FBO-only allocation', () => {
     expect(r.depth).toBeNull()
     expect(f.api.createRenderbuffer).not.toHaveBeenCalled()
   })
-  it.each([0, -1, 1.5, NaN, Infinity, null, '4096'])(
-    'rejects invalid device limit %s before allocation',
-    (value) => {
-      const f = fixture(),
-        query = f.api.getParameter.getMockImplementation()!
-      f.api.getParameter.mockImplementation((name) =>
-        name === f.gl.MAX_TEXTURE_SIZE ? value : query(name)
+  it.each([false, true])(
+    'rejects dimensions exceeding the cached device limit, cube=%s',
+    (cube) => {
+      const f = fixture(cube ? { maxCubeMapTextureSize: 32 } : { maxTextureSize: 32 })
+      const p = texture(64, 'uint8', cube)
+      const t = new RenderTarget(
+        {
+          colors: [
+            cube ? { kind: 'cube-face', face: 'positive-x', mipLevel: 0, texture: p } : view(p)
+          ]
+        },
+        { label: 'oversized-target' }
       )
-      expect(() => f.targets.get(target())).toThrow(UnsupportedRenderFeatureError)
+      expect(() => f.targets.get(t)).toThrow(UnsupportedRenderFeatureError)
       expect(f.api.createFramebuffer).not.toHaveBeenCalled()
       expect(f.api.createTexture).not.toHaveBeenCalled()
     }

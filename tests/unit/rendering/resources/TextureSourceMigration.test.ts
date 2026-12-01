@@ -136,7 +136,12 @@ describe('C1 source migration compatibility', () => {
     const fake = createFakeWebGL1TextureContext()
     const manager = new WebGL1TextureManager(
       fake.gl,
-      { textureFloat: null, textureFloatLinear: null },
+      {
+        textureFloat: null,
+        textureFloatLinear: null,
+        maxTextureSize: 4096,
+        maxCubeMapTextureSize: 4096
+      },
       new WebGL1ResourceGeneration(fake.gl),
       { invalidateState: vi.fn(), assertAvailable: () => {}, beforeDelete: () => undefined }
     )
@@ -158,7 +163,12 @@ describe('C1 source migration compatibility', () => {
     const fake = createFakeWebGL1TextureContext()
     const manager = new WebGL1TextureManager(
       fake.gl,
-      { textureFloat: null, textureFloatLinear: null },
+      {
+        textureFloat: null,
+        textureFloatLinear: null,
+        maxTextureSize: 4096,
+        maxCubeMapTextureSize: 4096
+      },
       new WebGL1ResourceGeneration(fake.gl),
       { invalidateState: vi.fn(), assertAvailable: () => {}, beforeDelete: () => undefined }
     )

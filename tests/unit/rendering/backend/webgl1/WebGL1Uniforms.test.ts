@@ -631,3 +631,32 @@ function legacyTarget(
   owners.set(owner.target, owner)
   return owner.target
 }
+
+/** World-space lighting must not rotate its normal when only the camera rotates. */
+it('worldNormalMatrix uses inverse-transpose(M), independently of V', () => {
+  const f = setup([['uWorldNormal', 0x8b5b]], {}, { worldNormalMatrix: 'uWorldNormal' })
+  const model: Mat4Tuple = [0, 2, 0, 0, -3, 0, 0, 0, 0, 0, 4, 0, 5, 6, 7, 1]
+  const camera: Mat4Tuple = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  for (const view of [IDENTITY, camera]) {
+    f.uniforms.upload(
+      f.uniforms.prepare(f.program, {
+        item: { ...f.submission.item, worldMatrix: model },
+        view: { ...f.submission.view, viewMatrix: view }
+      })
+    )
+  }
+  const expected = [0, 0.5, 0, -1 / 3, 0, 0, 0, 0, 0.25]
+  for (const [, transpose, data] of f.calls.uniformMatrix3fv.mock.calls) {
+    expect(transpose).toBe(false)
+    Array.from(data as Float32Array).forEach((value, i) =>
+      expect(value).toBeCloseTo(expected[i]!, 6)
+    )
+  }
+  const singular: Mat4Tuple = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  expect(() =>
+    f.uniforms.prepare(f.program, {
+      item: { ...f.submission.item, worldMatrix: singular },
+      view: f.submission.view
+    })
+  ).toThrow(InvalidMaterialError)
+})

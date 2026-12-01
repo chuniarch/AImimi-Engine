@@ -30,6 +30,14 @@ import type { SceneContext } from '@/scenes/types/SceneContext'
 import type { SceneLoader } from '@/types/engine'
 import { getClampedDPR } from '@/utils/platform'
 
+/** 引擎创建时复制的诊断选项；对后续新渲染会话同样生效。 */
+export interface EngineOptions {
+  /** 开启 WebGL1 每次 draw 前后的同步 GL 错误检查；默认关闭。 */
+  readonly debugDrawErrors?: boolean
+  /** Scene-specific drawing-buffer scale, recalculated on resize. */
+  readonly pixelRatio?: (viewportWidth: number) => number
+}
+
 /** 最近一次异步事件/帧边界失败；不在关键交接内调用可能抛错的用户回调。 */
 export interface EngineFailure {
   readonly operation: string
@@ -164,8 +172,8 @@ export class Engine {
    * getContext 的属性只在第一次创建 context 时生效，必须与新 Backend 保持一致。
    * 本批保留旧入口原有扩展要求；新 Backend 仍独立探测自己的 per-context 能力。
    */
-  static create(canvas: HTMLCanvasElement): Engine {
-    const viewport = Engine.readViewport()
+  static create(canvas: HTMLCanvasElement, options: EngineOptions = {}): Engine {
+    const viewport = Engine.readViewport(options.pixelRatio)
     canvas.width = Math.max(1, Math.floor(viewport.width * viewport.ratio))
     canvas.height = Math.max(1, Math.floor(viewport.height * viewport.ratio))
     canvas.style.width = viewport.width + 'px'
@@ -199,7 +207,9 @@ export class Engine {
       new FrameClock(gl),
       new WebGLRenderer(gl, camera),
       new PerformanceMonitor(gl),
-      viewport
+      viewport,
+      options.debugDrawErrors === true,
+      options.pixelRatio
     )
   }
 
@@ -212,7 +222,9 @@ export class Engine {
     private readonly frameClock: FrameClock,
     public readonly legacyRenderer: WebGLRenderer,
     private readonly perfMonitor: PerformanceMonitor,
-    viewport: ViewportRequest
+    viewport: ViewportRequest,
+    private readonly debugDrawErrors: boolean,
+    private readonly pixelRatio?: (viewportWidth: number) => number
   ) {
     this.viewportRequest = viewport
     this.appliedPixelRatio = viewport.ratio
@@ -630,7 +642,14 @@ export class Engine {
     const pipeline = new RenderPipeline()
     const builder = new RenderListBuilder()
     const canvas = this.selectSessionCanvas(kind)
-    const backend = new WebGL1Backend(canvas, 'Engine WebGL1 session')
+    const backend = new WebGL1Backend(
+      canvas,
+      'Engine WebGL1 session',
+      {},
+      {
+        debugDrawErrors: this.debugDrawErrors
+      }
+    )
     return {
       kind,
       canvas,
@@ -767,7 +786,7 @@ export class Engine {
   /** 使用具名 handler，dispose 可以准确解绑。busy/lost 时只保存尺寸请求。 */
   private readonly handleResize = (): void => {
     if (this.state !== 'active') return
-    this.viewportRequest = Engine.readViewport()
+    this.viewportRequest = Engine.readViewport(this.pixelRatio)
     this.canvas.style.width = this.viewportRequest.width + 'px'
     this.canvas.style.height = this.viewportRequest.height + 'px'
     this.resizePending = true
@@ -934,8 +953,13 @@ export class Engine {
   }
 
   /** 全窗口策略与当前入口一致；以后嵌入容器再单独引入 ResizeObserver。 */
-  private static readViewport(): ViewportRequest {
-    return { width: window.innerWidth, height: window.innerHeight, ratio: getClampedDPR() }
+  private static readViewport(
+    pixelRatio: (width: number) => number = getClampedDPR
+  ): ViewportRequest {
+    const width = window.innerWidth
+    const ratio = pixelRatio(width)
+    if (!Number.isFinite(ratio) || ratio <= 0) throw new RangeError('Invalid viewport pixel ratio')
+    return { width, height: window.innerHeight, ratio }
   }
 
   private assertActive(operation: string): void {
