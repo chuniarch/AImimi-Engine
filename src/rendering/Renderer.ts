@@ -76,7 +76,26 @@ export class Renderer {
         backend: this.backend
       })
 
-      this.pipeline.execute(context)
+      /**
+       * [新增 P1-frame-read-scope]
+       * [DESIGN-WEIGHT:3][geometry-one-version-per-frame]
+       * 先更新仿真并 publish，再 render。Shadow/GBuffer/Forward 共享同一版 Geometry。
+       * 锁只阻止 CPU 发布，不拷贝大数组、不拥有资源；同一几何被多个 Mesh 借用只锁一次。
+       * Pass 抛错也必须全部解锁，否则下一帧无法继续发布。
+       */
+      const unlocks: (() => void)[] = []
+      try {
+        // [修改 P2-lock] 粒子派生 Geometry 也参与同一帧的读取锁，Pass 中途不能重排。
+        const geometries = new Set(
+          [...renderList.background, ...renderList.opaque, ...renderList.particles].map(
+            (item) => item.geometry
+          )
+        )
+        for (const geometry of geometries) unlocks.push(geometry.acquireReadLock())
+        this.pipeline.execute(context)
+      } finally {
+        for (let i = unlocks.length - 1; i >= 0; i -= 1) unlocks[i]!()
+      }
     } finally {
       this.busy = false
     }

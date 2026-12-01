@@ -175,6 +175,7 @@ describe('createHW2Scene', () => {
     })
     expect(background.transform.scale).toEqual([100, 100, 100])
     expect(background.material.state).toEqual({
+      blend: 'none',
       depthTest: true,
       depthWrite: false,
       depthFunction: 'less-equal',

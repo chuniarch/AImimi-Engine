@@ -282,7 +282,7 @@ describe('Geometry topology and draw count', () => {
    * 构造验证并一直传播到后端 draw 阶段。
    */
   it('运行时拒绝 PrimitiveTopology 联合类型之外的值', () => {
-    const unsupportedTopology = 'points' as unknown as PrimitiveTopology
+    const unsupportedTopology = 'triangle-fan' as unknown as PrimitiveTopology
 
     expect(
       () =>
@@ -387,7 +387,7 @@ describe('Geometry disposal and CPU/GPU boundary', () => {
    * 保护的错误实现：把旧 Mesh/WebGLRenderer 路径中的 GPU 创建、绑定或动态更新
    * 职责重新塞回 CPU Geometry。
    */
-  it('对象不暴露 WebGL handle、bind、draw 或动态更新字段', () => {
+  it('对象不暴露 WebGL handle、bind 或 draw，静态版本保持为零', () => {
     const geometry = new Geometry({
       attributes: {
         position: createPositionAttribute(3)
@@ -400,7 +400,7 @@ describe('Geometry disposal and CPU/GPU boundary', () => {
     expect('bind' in geometry).toBe(false)
     expect('draw' in geometry).toBe(false)
     expect('updateAttribute' in geometry).toBe(false)
-    expect('revision' in geometry).toBe(false)
+    expect(geometry.revision).toBe(0)
     expect('usage' in geometry).toBe(false)
   })
 

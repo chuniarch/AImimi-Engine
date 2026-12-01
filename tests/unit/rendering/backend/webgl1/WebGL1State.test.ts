@@ -8,6 +8,7 @@ import { createFakeWebGL1Context } from '../fakes/createFakeWebGL1Context'
 
 /** 已通过 Material 验证的状态；本测试不重复测试 Material 的输入校验。 */
 const DEPTH_STATE: RenderState = {
+  blend: 'none',
   depthTest: true,
   depthWrite: true,
   depthFunction: 'less-equal',

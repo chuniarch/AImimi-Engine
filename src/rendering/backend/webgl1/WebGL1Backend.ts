@@ -38,6 +38,8 @@ interface Generation {
   readonly resources: WebGL1ResourceManager
   readonly uniforms: WebGL1Uniforms
   readonly scope: WebGL1SurfaceScope
+  /** [新增 P1-point-size] 每代查询一次，恢复后重新检测；不会拖慢三角形路径。 */
+  pointSizeRange: readonly [number, number] | null
   valid: boolean
 }
 
@@ -265,6 +267,11 @@ export class WebGL1Backend implements RenderBackend {
     }
 
     const { geometry, material } = submission.item
+    // [新增 P1-range] 空范围不分配资源、不发 GL draw；ForwardPass 的 clear 仍执行。
+    geometry.assertUsable()
+    material.assertUsable()
+    if (geometry.drawCount === 0) return
+    if (geometry.topology === 'points') this.validatePointSize(generation, material)
     const errorLabel = submission.errorLabel ?? material.shaderModule.name
     if (this.debugDrawErrors) {
       assertTextureOperation(generation.commands, 'before draw', errorLabel)
@@ -299,7 +306,7 @@ export class WebGL1Backend implements RenderBackend {
     this.assertCurrentDraw(generation)
 
     if (buffers.indexBuffer === null) {
-      generation.commands.drawArrays(buffers.primitiveMode, 0, buffers.drawCount)
+      generation.commands.drawArrays(buffers.primitiveMode, buffers.drawFirst, buffers.drawCount)
     } else {
       if (buffers.indexType === null) {
         throw new WebGLOperationError('draw', 'Geometry', 'index buffer has no index type')
@@ -309,13 +316,59 @@ export class WebGL1Backend implements RenderBackend {
         buffers.primitiveMode,
         buffers.drawCount,
         buffers.indexType,
-        0
+        // [修改 P1-index-range] 按实际 GPU 类型换算；Uint32 降成 Uint16 后必须乘 2。
+        buffers.drawFirst *
+          (buffers.indexType === generation.commands.UNSIGNED_BYTE
+            ? 1
+            : buffers.indexType === generation.commands.UNSIGNED_SHORT
+              ? 2
+              : 4)
       )
     }
 
     this.assertCurrentDraw(generation)
     if (this.debugDrawErrors) {
       assertTextureOperation(generation.commands, 'draw', errorLabel)
+    }
+  }
+
+  /**
+   * [新增 P1-point-size] 将像素尺寸承诺落到设备能力上。
+   * [DESIGN-WEIGHT:3][point-size-device-contract]
+   *
+   * 尺寸大于设备上限时明确报错；billboard 是后续显式绘制方案，不静默改变本次几何。
+   * 该契约要求 shader 使用声明的 pointSizePixels 写 gl_PointSize；不能证明任意用户 GLSL
+   * 的数值语义，因此本批工厂给出正确写法，用户自定义 shader 负责遵守该语义。
+   */
+  private validatePointSize(generation: Generation, material: Material): void {
+    const size = material.pointSizePixels
+    if (size === undefined || material.shaderModule.builtInUniforms.pointSizePixels === undefined) {
+      throw new InvalidMaterialError(
+        'pointSizePixels',
+        'points require size and shader built-in binding'
+      )
+    }
+    if (generation.pointSizeRange === null) {
+      const range: unknown = generation.commands.getParameter(
+        generation.commands.ALIASED_POINT_SIZE_RANGE
+      )
+      if (
+        !(range instanceof Float32Array) ||
+        range.length !== 2 ||
+        !Number.isFinite(range[0]) ||
+        !Number.isFinite(range[1]) ||
+        range[0]! <= 0 ||
+        range[1]! < range[0]!
+      ) {
+        throw new UnsupportedRenderFeatureError('point size', 'invalid device point size range')
+      }
+      generation.pointSizeRange = Object.freeze([range[0]!, range[1]!])
+    }
+    if (size < generation.pointSizeRange[0] || size > generation.pointSizeRange[1]) {
+      throw new UnsupportedRenderFeatureError(
+        'point size',
+        `${size} pixels exceeds device range ${generation.pointSizeRange.join('..')}`
+      )
     }
   }
 
@@ -411,7 +464,17 @@ export class WebGL1Backend implements RenderBackend {
       capabilities
     )
 
-    return { capabilities, commands, token, state, resources, uniforms, scope, valid: true }
+    return {
+      capabilities,
+      commands,
+      token,
+      state,
+      resources,
+      uniforms,
+      scope,
+      pointSizeRange: null,
+      valid: true
+    }
   }
 
   /**
@@ -426,7 +489,6 @@ export class WebGL1Backend implements RenderBackend {
    */
   private applyDrawState(material: Material, state: WebGL1State, gl: WebGLRenderingContext): void {
     for (const capability of [
-      gl.BLEND,
       gl.STENCIL_TEST,
       gl.SCISSOR_TEST,
       gl.POLYGON_OFFSET_FILL,
@@ -434,6 +496,16 @@ export class WebGL1Backend implements RenderBackend {
       gl.SAMPLE_COVERAGE
     ]) {
       gl.disable(capability)
+    }
+
+    // [修改 P2-blend] 不能只在 shader 写 alpha：显式设置合成方程与因子，并在普通 draw 关闭。
+    // ONE 对应已预乘的源 RGB；alpha 使用相同覆盖公式，不将源 alpha 再平方。
+    if (material.state.blend === 'premultiplied-alpha') {
+      gl.enable(gl.BLEND)
+      gl.blendEquationSeparate(gl.FUNC_ADD, gl.FUNC_ADD)
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    } else {
+      gl.disable(gl.BLEND)
     }
 
     // 每笔 draw 显式提交；冷路径、clear 或前一笔数据绘制都不决定本次值。

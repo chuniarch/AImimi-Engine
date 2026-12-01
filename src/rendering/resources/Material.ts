@@ -34,6 +34,9 @@ export type RenderQueue = (typeof RENDER_QUEUES)[number]
 
 /** 调用者可以省略任一字段，由构造阶段填充默认值。 */
 export interface RenderStateInput {
+  /** [新增 P2-blend] 明确 alpha 的编码；none 保留原行为，预乘模式要求 shader 已乘 alpha。 */
+  readonly blend?: 'none' | 'premultiplied-alpha'
+
   /** 是否执行深度测试。 */
   readonly depthTest?: boolean
   /** 通过测试的片元是否允许写入深度缓冲。 */
@@ -57,6 +60,8 @@ export type RenderState = Readonly<Required<RenderStateInput>>
 
 /** Material 的完整构造输入。 */
 export interface MaterialOptions {
+  /** [新增 P1-point-size] 固定 drawing-buffer 像素直径；不是 CSS 像素或世界空间米数。 */
+  readonly pointSizePixels?: number
   /** 借用一个单语言 ShaderModule，不取得其释放责任。 */
   readonly shaderModule: ShaderModule
   readonly queue?: RenderQueue
@@ -108,12 +113,19 @@ function createRenderState(input: RenderStateInput | undefined): RenderState {
   assertNonArrayObject(state, () => new InvalidMaterialError('state', 'must be a non-array object'))
 
   for (const key of Object.keys(state)) {
-    if (!['depthTest', 'depthWrite', 'depthFunction', 'cullMode', 'dither'].includes(key)) {
+    if (
+      !['depthTest', 'depthWrite', 'depthFunction', 'cullMode', 'dither', 'blend'].includes(key)
+    ) {
       throw new InvalidMaterialError('state.' + key, 'unknown render state field')
     }
   }
 
   return Object.freeze({
+    blend: requireChoice(
+      defaultIfUndefined(state.blend, 'none'),
+      ['none', 'premultiplied-alpha'],
+      'state.blend'
+    ),
     depthTest: requireBoolean(
       defaultIfUndefined(state.depthTest, true),
       () => new InvalidMaterialError('state.depthTest', 'must be a boolean')
@@ -181,6 +193,9 @@ function prepareParameter(
 export class Material extends Resource {
   protected override readonly resourceType = 'Material'
 
+  /** [新增 P1-point-size] 不可变外观参数，不承载粒子速度/寿命。 */
+  private readonly pointSizePixelsValue: number | undefined
+
   /** 释放 Material 时断开此借用引用。 */
   private shaderModuleValue: ShaderModule | null
   private readonly queueValue: RenderQueue
@@ -207,6 +222,18 @@ export class Material extends Resource {
       () => new InvalidMaterialError('options', 'must be a non-array object')
     )
 
+    // [新增 P1-point-size] Float32 是 uniform1f 的最终精度；过大/过小导致失真应拒绝。
+    const size = options.pointSizePixels
+    if (
+      size !== undefined &&
+      (typeof size !== 'number' || !Number.isFinite(Math.fround(size)) || Math.fround(size) <= 0)
+    ) {
+      throw new InvalidMaterialError(
+        'pointSizePixels',
+        'must be positive and representable as finite float32'
+      )
+    }
+    this.pointSizePixelsValue = size === undefined ? undefined : Math.fround(size)
     const shader = options.shaderModule
 
     if (!(shader instanceof ShaderModule))
@@ -266,6 +293,12 @@ export class Material extends Resource {
       copiedBlocks.push(block)
     }
     this.blocksValue = Object.freeze(copiedBlocks)
+  }
+
+  /** [新增 P1-point-size] 后端将此值同当前设备能力比较；普通三角形可以不设置。 */
+  get pointSizePixels(): number | undefined {
+    this.assertUsable()
+    return this.pointSizePixelsValue
   }
 
   /** 获取仍存活的单语言 shader 引用；并不获取已编译的 GPU Program。 */

@@ -39,6 +39,8 @@ export interface WebGL1GeometryResource {
   readonly attributes: ReadonlyMap<string, WebGL1AttributeResource>
   readonly indexBuffer: WebGLBuffer | null
   readonly indexType: number | null
+  /** [新增 P1-range] 已成功同步的元素起点；索引路径尚未换成字节。 */
+  readonly drawFirst: number
   readonly drawCount: number
   readonly primitiveMode: number
 }
@@ -54,6 +56,10 @@ export interface WebGL1GeometryManagerHooks {
 
 /** Manager 私有记录：对外 GPU 结果，以及取消 CPU 生命周期订阅的方法。 */
 interface GeometryEntry {
+  /** [新增 P1-sync] 各个 context 独立记录；失败不得推进。 */
+  uploadedRevision: number
+  needsFullUpload: boolean
+  readonly drawState: { first: number; count: number }
   readonly resource: WebGL1GeometryResource
   readonly unsubscribe: () => void
   /** 停止借用与清理完成分开；失败后仍保留该记录。 */
@@ -64,7 +70,7 @@ interface GeometryEntry {
 }
 
 /**
- * 每个 context 独立持有静态 Geometry 的 GPU 缓存。
+ * 每个 context 独立持有静态/动态 Geometry 的 GPU 缓存。
  *
  * @remarks
  * [DESIGN-WEIGHT:3][webgl-manager-context-ownership]
@@ -100,7 +106,7 @@ export class WebGL1GeometryManager {
   }
 
   /**
-   * 创建或借用静态 buffers；CPU 快照始终保持不变。
+   * 创建或同步 buffers；静态属性不变，动态属性按 Geometry revision 同步。
    *
    * @remarks
    * [DESIGN-WEIGHT:3][webgl-resource-transaction]
@@ -109,6 +115,17 @@ export class WebGL1GeometryManager {
    * 任一步失败都清理本次已创建的 buffers；context lost 时只放弃旧代记录。
    */
   get(geometry: Geometry): WebGL1GeometryResource {
+    // [新增 P1-read-scope] 单独使用 Manager 也不能在同步回调中发布半途的新版本。
+    const unlock = geometry.acquireReadLock()
+    try {
+      return this.getLocked(geometry)
+    } finally {
+      unlock()
+    }
+  }
+
+  /** 与外层读锁配对；避免复制全部 CPU 数据作为冻结帧的代价。 */
+  private getLocked(geometry: Geometry): WebGL1GeometryResource {
     this.assertAvailable('get geometry')
 
     if (geometry.disposed) throw new ResourceDisposedError('Geometry')
@@ -120,7 +137,10 @@ export class WebGL1GeometryManager {
     const cached = this.entries.get(geometry)
     if (cached?.closing)
       throw new WebGLOperationError('get resource', 'Geometry', 'cleanup is pending')
-    if (cached !== undefined) return cached.resource
+    if (cached !== undefined) {
+      this.synchronize(geometry, cached)
+      return cached.resource
+    }
 
     // 先做 CPU 预检；Uint32 无法降级时，一个 GPU buffer 都不创建。
     const indices = this.prepareIndices(geometry.copyIndices())
@@ -154,7 +174,13 @@ export class WebGL1GeometryManager {
           const data = attribute.copyData()
           const type = this.attributeType(data)
 
-          const buffer = this.upload(gl.ARRAY_BUFFER, data, `Geometry.attribute:${name}`, owned)
+          const buffer = this.upload(
+            gl.ARRAY_BUFFER,
+            data,
+            `Geometry.attribute:${name}`,
+            owned,
+            geometry.isAttributeDynamic(name) ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW
+          )
 
           attributes.set(
             name,
@@ -183,11 +209,19 @@ export class WebGL1GeometryManager {
 
       const indexType = indices === null ? null : this.indexType(indices)
 
+      // [修改 P1-stable-binding] buffer/layout 身份不变，VAO 就能继续复用。
+      // drawState 仅在同步成功时提交；getter 不是历史快照，而是这份 GPU 存储的当前状态。
+      const drawState = { first: geometry.drawFirst, count: geometry.drawCount }
       const resource: WebGL1GeometryResource = Object.freeze({
         attributes,
         indexBuffer,
         indexType,
-        drawCount: geometry.drawCount,
+        get drawFirst() {
+          return drawState.first
+        },
+        get drawCount() {
+          return drawState.count
+        },
         primitiveMode: mode
       })
 
@@ -196,6 +230,9 @@ export class WebGL1GeometryManager {
       this.entries.set(geometry, {
         resource,
         unsubscribe,
+        uploadedRevision: geometry.revision,
+        needsFullUpload: false,
+        drawState,
         closing: false,
         dependencyReleased: false,
         buffers: Object.freeze([...owned]),
@@ -215,6 +252,59 @@ export class WebGL1GeometryManager {
 
       throw error
     }
+  }
+
+  /**
+   * [新增 P1-sync] 同版跳过、相邻版本局部、漏版/失败完整重传。
+   * [DESIGN-WEIGHT:3][dynamic-buffer-commit-after-success]
+   *
+   * A/B 初次 bufferData 上传容量；B 移动时 bufferSubData(offset=12, size=12)。
+   * GL 已经写入的字节无法事务回滚：若颜色上传失败，位置可能已更新。
+   * 因此本次不允许 draw，保留旧确认版本；下一次完整同步所有动态属性后才可继续。
+   * 没有更新时不查询 GL 错误；有上传时必须检查，不能把失败标成已同步。
+   */
+  private synchronize(geometry: Geometry, entry: GeometryEntry): void {
+    if (!entry.needsFullUpload && entry.uploadedRevision === geometry.revision) return
+    const plan = geometry.getUploadPlan(entry.needsFullUpload ? null : entry.uploadedRevision)
+    const gl = this.gl
+    // count-only 版本不触碰 buffer，不破坏 VAO，也不浪费驱动查询。
+    if (plan.ranges.length > 0) {
+      try {
+        this.checkError('preflight dynamic upload', 'Geometry')
+        const previous = gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer | null
+        this.checkError('capture dynamic binding', 'Geometry')
+        try {
+          for (const range of plan.ranges) {
+            const attribute = entry.resource.attributes.get(range.name)!
+            const data = geometry.copyAttributeRange(
+              range.name,
+              range.firstVertex,
+              range.vertexCount
+            )
+            gl.bindBuffer(gl.ARRAY_BUFFER, attribute.buffer)
+            // 顶点数 → 分量数 → 字节数。Uint8 颜色和 Float32 位置不能共用 4 字节假设。
+            gl.bufferSubData(
+              gl.ARRAY_BUFFER,
+              range.firstVertex * attribute.itemSize * data.BYTES_PER_ELEMENT,
+              data
+            )
+            this.checkError('update dynamic buffer', range.name)
+          }
+        } finally {
+          if (!gl.isContextLost() && !this.lostValue) gl.bindBuffer(gl.ARRAY_BUFFER, previous)
+          this.hooks.invalidateState()
+        }
+        this.checkError('restore dynamic binding', 'Geometry')
+      } catch (error) {
+        entry.needsFullUpload = true
+        throw error
+      }
+    }
+    this.assertAvailable('commit dynamic upload')
+    entry.drawState.first = geometry.drawFirst
+    entry.drawState.count = geometry.drawCount
+    entry.uploadedRevision = plan.revision
+    entry.needsFullUpload = false
   }
 
   /**
@@ -388,7 +478,8 @@ export class WebGL1GeometryManager {
     target: number,
     data: VertexAttributeData | IndexData,
     label: string,
-    owned: WebGLBuffer[]
+    owned: WebGLBuffer[],
+    usage: number = this.gl.STATIC_DRAW
   ): WebGLBuffer {
     const gl = this.gl
     const candidate = gl.createBuffer()
@@ -400,7 +491,7 @@ export class WebGL1GeometryManager {
     owned.push(buffer)
 
     gl.bindBuffer(target, buffer)
-    gl.bufferData(target, data, gl.STATIC_DRAW)
+    gl.bufferData(target, data, usage)
 
     // bufferData 返回 void；try/catch 本身捕获不到 GL 错误码。
     this.checkError('upload buffer', label)
@@ -432,6 +523,11 @@ export class WebGL1GeometryManager {
     let mode: number
 
     switch (topology) {
+      // [新增 P1-topology] 与 CPU points 契约配套。
+      case 'points':
+        mode = this.gl.POINTS
+        break
+
       case 'triangles':
         mode = this.gl.TRIANGLES
         break
@@ -477,7 +573,7 @@ export class WebGL1GeometryManager {
    * 这是项目的防御性预算，不是 WebGL 规定的错误数量。
    * 预算耗尽仍未观察到 NO_ERROR 时，必须报告收集未完成。
    *
-   * 保持现有冷路径调用位置；不要把此循环移到缓存命中或每次 draw 中。
+   * 保持静态/同版缓存命中不查询；动态实际上传需要检查，失败才不会被误认成已同步。
    * create-null、shader 编译状态和 program 链接状态仍由独立检查负责。
    *
    * @param operation - 当前检查点，例如 preflight 或 upload buffer。

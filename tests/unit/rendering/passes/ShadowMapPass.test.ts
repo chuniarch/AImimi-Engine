@@ -118,6 +118,7 @@ describe('ShadowMapPass frame producer', () => {
     expect(original.material).toBe(f.caster.material)
     expect(draw.item.material.shaderModule).toBe(f.shader)
     expect(draw.item.material.state).toEqual({
+      blend: 'none',
       depthTest: true,
       depthWrite: true,
       depthFunction: 'less',

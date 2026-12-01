@@ -356,6 +356,17 @@ export class WebGL1Uniforms {
     const { item, view } = submission
 
     switch (semantic) {
+      // [新增 P1-point-size] shader 明确声明语义；不能把 Material 内的任意同名 float 当尺寸。
+      case 'pointSizePixels': {
+        const size = item.material.pointSizePixels
+        if (size === undefined)
+          throw new InvalidMaterialError(
+            'pointSizePixels',
+            'point shader requires a fixed pixel size'
+          )
+        return { type: 'float', value: size }
+      }
+
       case 'modelMatrix':
         return { type: 'mat4', value: item.worldMatrix }
 

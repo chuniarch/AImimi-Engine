@@ -184,6 +184,7 @@ describe('GBuffer producer resources', () => {
     })
     expect(f.material.queue).toBe('opaque')
     expect(f.material.state).toEqual({
+      blend: 'none',
       depthTest: true,
       depthWrite: true,
       depthFunction: 'less',

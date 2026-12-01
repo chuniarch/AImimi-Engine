@@ -71,7 +71,9 @@ const BUILT_IN_UNIFORM_SEMANTICS = [
   'projectionMatrix',
   'normalMatrix',
   'worldNormalMatrix',
-  'cameraPosition'
+  'cameraPosition',
+  // [新增 P1-point-size] 明确的固定点尺寸入口，与普通参数保持唯一来源。
+  'pointSizePixels'
 ] as const
 
 export type BuiltInUniformSemantic = (typeof BUILT_IN_UNIFORM_SEMANTICS)[number]

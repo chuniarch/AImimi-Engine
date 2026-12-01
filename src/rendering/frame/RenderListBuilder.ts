@@ -1,3 +1,5 @@
+import { ParticleNode } from '@/rendering/scene/ParticleNode'
+import type { PreparedParticleDraw } from '@/rendering/particles/ParticleRenderResources'
 import { mat4 } from 'gl-matrix'
 import { ResourceDisposedError } from '@/rendering/core/errors'
 import { InvalidRenderViewError } from '@/rendering/core/errors/InvalidRenderViewError'
@@ -109,6 +111,7 @@ export class RenderListBuilder {
     const background: RenderItem[] = []
     const opaque: RenderItem[] = []
     const lights: LightSnapshot[] = []
+    const particles: PreparedParticleDraw[] = []
     const scratch = new Float32Array(16)
 
     // 同一次可见遍历提取 Mesh 和 Light；隐藏父节点的整个子树都不参与。
@@ -119,6 +122,12 @@ export class RenderListBuilder {
       }
       if (node instanceof Light) {
         throw new InvalidRenderViewError('light', 'unsupported light type: ' + node.debugLabel)
+      }
+      // [新增 P2-extraction] 只派生绘制数据，不推进粒子时间；发生在整帧读取锁之前。
+      if (node instanceof ParticleNode) {
+        node.copyWorldMatrixTo(scratch)
+        particles.push(node.prepare(viewState, copyMat4Snapshot(scratch, 'particle.worldMatrix')))
+        return
       }
       if (!(node instanceof Mesh)) return
 
@@ -140,7 +149,18 @@ export class RenderListBuilder {
 
     return Object.freeze({
       viewState,
-      renderList: new RenderList(background, opaque),
+      // [新增 P2-order] 诊断点先写深度；透明批次按中心深度排序，批次穿插限制见提案。
+      renderList: new RenderList(
+        background,
+        opaque,
+        particles
+          .sort((a, b) => {
+            const aBlend = a.item.material.state.blend !== 'none',
+              bBlend = b.item.material.state.blend !== 'none'
+            return Number(aBlend) - Number(bBlend) || (aBlend ? a.sortDepth - b.sortDepth : 0)
+          })
+          .map((draw) => draw.item)
+      ),
       lights: Object.freeze(lights)
     })
   }

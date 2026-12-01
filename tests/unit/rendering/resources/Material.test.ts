@@ -87,6 +87,7 @@ describe('Material CPU contract', () => {
     expect(material.shaderModule).toBe(shader)
     expect(material.queue).toBe('opaque')
     expect(material.state).toEqual({
+      blend: 'none',
       depthTest: true,
       depthWrite: true,
       depthFunction: 'less-equal',

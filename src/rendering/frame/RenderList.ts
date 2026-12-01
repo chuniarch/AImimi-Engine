@@ -28,11 +28,14 @@ function snapshotItem(item: RenderItem): RenderItem {
 export class RenderList {
   public readonly background: readonly RenderItem[]
   public readonly opaque: readonly RenderItem[]
+  /** [新增 P2-queue] 独立显示队列，不由 Shadow/GBuffer 的 opaque 循环消费。 */
+  public readonly particles: readonly RenderItem[]
 
   /** 复制输入队列、item 和矩阵，隔离构造调用者后续的修改。 */
-  constructor(backgroundList: RenderItem[], opaque: RenderItem[]) {
+  constructor(backgroundList: RenderItem[], opaque: RenderItem[], particles: RenderItem[] = []) {
     this.background = Object.freeze(backgroundList.map(snapshotItem))
     this.opaque = Object.freeze(opaque.map(snapshotItem))
+    this.particles = Object.freeze(particles.map(snapshotItem))
 
     Object.freeze(this)
   }
