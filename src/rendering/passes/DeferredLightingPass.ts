@@ -2,9 +2,16 @@ import type { Resource } from '@/rendering/core/Resource'
 import { ResourceDisposedError, UnsupportedRenderFeatureError } from '@/rendering/core/errors'
 import { InvalidDeferredLightingError } from '@/rendering/core/errors/InvalidDeferredLightingError'
 import type { Mat4Tuple } from '@/rendering/core/math/tuples'
+import type { GBufferOutput } from '@/rendering/gbuffer/GBufferLayout'
+import sharedInputs from '@/shaders/deferred/lambertLighting/inputs.glsl?raw'
 import type { RenderItem } from '@/rendering/frame/RenderItem'
 import { Geometry } from '@/rendering/resources/Geometry'
 import { Material } from '@/rendering/resources/Material'
+import { DataTexture2D } from '@/rendering/resources/Texture2D'
+import {
+  readDeferredShadowInput,
+  assertDeferredShadowInputCurrent
+} from '@/rendering/passes/deferred/readDeferredShadowInput'
 import { ShaderModule } from '@/rendering/resources/ShaderModule'
 import { VertexAttribute } from '@/rendering/resources/VertexAttribute'
 import { VertexAttributeSemantic } from '@/rendering/resources/VertexAttributeSemantic'
@@ -13,6 +20,12 @@ import fragmentSource from '@/shaders/deferred/lambertLighting/fragment.frag?raw
 import { GBufferPass } from '@/rendering/passes/GBufferPass'
 import type { RenderPass } from '@/rendering/passes/RenderPass'
 import type { RenderPassContext } from '@/rendering/passes/RenderPassContext'
+
+interface DeferredLightingShader {
+  name: string
+  fragmentSource: string
+  bindInputs?(material: Material, output: GBufferOutput, context: RenderPassContext): void
+}
 
 /** 全屏顶点已经处于 clip space；此矩阵只补全通用 RenderItem 契约。 */
 const IDENTITY: Mat4Tuple = Object.freeze([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
@@ -24,14 +37,25 @@ const IDENTITY: Mat4Tuple = Object.freeze([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0
  * [DESIGN-WEIGHT:3][deferred-lambert-display-encoding]
  * 顺序：取得完成输出 → 验证灯光数量 → 更新自有材质 → 默认输出 scope → 一次 draw。
  * 光照在观察空间和线性 RGB 中计算，最后只执行一次精确 sRGB 显示编码。
- * 此版本明确采用无阴影 Lambert；不读取 shadow 资源或宣称支持 PBR/HDR 显示。
- * Pipeline 应按 GBufferPass → 本 Pass 登记；每帧传入同一个 context 对象。
+ * 可消费一盏方向光的 RGBA packed-depth 硬阴影；不实现 PCF、PCSS、PBR 或 HDR 显示。
+ * 开启投影时 Pipeline 必须按 ShadowMapPass → GBufferPass → 本 Pass 登记，
+ * 每帧共享同一个 context，生产失败中止后续消费者。
  */
 export class DeferredLightingPass implements RenderPass {
   public readonly name: string = 'DeferredLightingPass'
   private producer: GBufferPass | null
   private readonly material: Material
   private readonly item: RenderItem
+
+  /**
+   * 关闭阴影时替代旧附件绑定的自有纹理。
+   *
+   * @remarks
+   * [DESIGN-WEIGHT:2][deferred-shadow-disabled-sampler]
+   * uShadowEnabled=false 不会消除已反射的 active sampler；
+   * 因而仍绑定合法 1×1 纹理，不使用 null，也不继续借用上一帧目标。
+   */
+  private readonly fallbackShadow: DataTexture2D
 
   /** 成功释放后才移除首项；保留清理失败时尚未处理的资源。 */
   private readonly owned: Resource[]
@@ -43,12 +67,18 @@ export class DeferredLightingPass implements RenderPass {
    *
    * @remarks
    * [DESIGN-WEIGHT:2][deferred-owned-fullscreen-resources]
-   * 借用 producer 及其附件；只拥有本构造器创建的 Geometry、ShaderModule 和 Material。
+   * 借用 producer 及其附件；只拥有本构造器创建的 Geometry、ShaderModule、Material 和 fallback 纹理。
    * 全屏三角形 (-1,-1)、(3,-1)、(-1,3) 覆盖可见方形，不需要索引或第二个三角形。
    *
    * @param producer - 已创建且存活的 GBuffer 生产者，不转移它的所有权。
    */
-  constructor(producer: GBufferPass) {
+  constructor(
+    producer: GBufferPass,
+    private readonly lighting: DeferredLightingShader = {
+      name: 'DeferredLighting/Lambert',
+      fragmentSource
+    }
+  ) {
     if (!(producer instanceof GBufferPass)) {
       throw new InvalidDeferredLightingError('producer', 'must reference a GBufferPass')
     }
@@ -63,10 +93,17 @@ export class DeferredLightingPass implements RenderPass {
       }
     })
     const shader = new ShaderModule({
-      name: 'DeferredLighting/Lambert',
+      name: lighting.name,
       language: 'glsl-es-100',
       vertexSource,
-      fragmentSource
+      fragmentSource: sharedInputs + '\n' + lighting.fragmentSource
+    })
+    this.fallbackShadow = new DataTexture2D({
+      label: 'DeferredLighting/no-shadow',
+      storage: { format: 'rgba', type: 'uint8' },
+      colorSpace: 'linear',
+      sampler: { minFilter: 'nearest', magFilter: 'nearest' },
+      source: { width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) }
     })
     this.material = new Material({
       shaderModule: shader,
@@ -78,7 +115,7 @@ export class DeferredLightingPass implements RenderPass {
       worldMatrix: IDENTITY,
       castShadow: false
     })
-    this.owned = [this.material, geometry, shader]
+    this.owned = [this.material, geometry, shader, this.fallbackShadow]
   }
 
   /**
@@ -111,8 +148,21 @@ export class DeferredLightingPass implements RenderPass {
       if (light !== undefined && light.type !== 'directional') {
         throw new UnsupportedRenderFeatureError('deferred light type', 'requires directional')
       }
+      const shadow = readDeferredShadowInput(light, context.view)
+      if (shadow !== null) assertDeferredShadowInputCurrent(shadow, context)
       this.material.setParameter('uBaseColor', { type: 'texture2D', value: output.baseColorLinear })
       this.material.setParameter('uNormal', { type: 'texture2D', value: output.normalView })
+      this.material.setParameter('uPositionView', { type: 'texture2D', value: output.positionView })
+      this.material.setParameter('uShadowMap', {
+        type: 'texture2D',
+        value: shadow?.map ?? this.fallbackShadow
+      })
+      this.material.setParameter('uShadowEnabled', { type: 'bool', value: shadow !== null })
+      this.material.setParameter('uViewToLightClip', {
+        type: 'mat4',
+        value: shadow?.viewToLightClip ?? IDENTITY
+      })
+      this.material.setParameter('uShadowBias', { type: 'float', value: shadow?.bias ?? 0 })
       this.material.setParameter('uDirectionToLightView', {
         type: 'vec3',
         value: light?.directionToLightView ?? [0, 0, 1]
@@ -121,6 +171,7 @@ export class DeferredLightingPass implements RenderPass {
         type: 'vec3',
         value: light?.radiance ?? [0, 0, 0]
       })
+      this.lighting.bindInputs?.(this.material, output, context)
       context.backend.withRenderSurface(
         {
           surface: { kind: 'default-framebuffer' },
@@ -128,6 +179,7 @@ export class DeferredLightingPass implements RenderPass {
         },
         () => {
           producer.getOutput(context)
+          if (shadow !== null) assertDeferredShadowInputCurrent(shadow, context)
           context.backend.draw({ item: this.item, view: context.view })
           return undefined
         }

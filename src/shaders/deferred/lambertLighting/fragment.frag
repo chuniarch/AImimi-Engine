@@ -1,11 +1,3 @@
-precision highp float;
-
-varying highp vec2 vUv;
-uniform sampler2D uBaseColor;
-uniform sampler2D uNormal;
-uniform vec3 uDirectionToLightView;
-uniform vec3 uRadiance;
-
 /**
  * @remarks
  * [DESIGN-WEIGHT:3][deferred-lambert-display-encoding]
@@ -32,8 +24,9 @@ void main() {
   vec3 normalView = normalize(texture2D(uNormal, vUv).xyz);
   vec3 toLightView = normalize(uDirectionToLightView);
   float cosine = max(dot(normalView, toLightView), 0.0);
+  float visibility = hardShadowVisibility(texture2D(uPositionView, vUv).xyz);
   // base 已由 GBuffer 保存在 linear 空间，不能再次做 sRGB 解码。
-  vec3 linearColor = base.rgb / 3.141592653589793 * (uRadiance * cosine);
+  vec3 linearColor = base.rgb / 3.141592653589793 * (uRadiance * cosine * visibility);
   gl_FragColor = vec4(
     encodeDisplayChannel(linearColor.r),
     encodeDisplayChannel(linearColor.g),

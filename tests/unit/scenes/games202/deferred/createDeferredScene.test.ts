@@ -3,6 +3,8 @@ import { createDeferredScene } from '@/scenes/games202/deferred/createDeferredSc
 import { RenderListBuilder } from '@/rendering/frame/RenderListBuilder'
 import { GBufferPass } from '@/rendering/passes/GBufferPass'
 import { DeferredLightingPass } from '@/rendering/passes/DeferredLightingPass'
+import { ShadowMapPass } from '@/rendering/passes/ShadowMapPass'
+import { DirectionalLightShadow } from '@/rendering/shadows/DirectionalLightShadow'
 import { DataTexture2D } from '@/rendering/resources/Texture2D'
 import type { Resource } from '@/rendering/core/Resource'
 import { Mesh } from '@/rendering/scene/Mesh'
@@ -13,9 +15,10 @@ describe('Deferred scene assembly', () => {
   it('地面和方块独立，借用同一个专用 shader，并登记全部资源', async () => {
     const result = await createDeferredScene(new AbortController().signal)
     try {
-      expect(result.passes[0]).toBeInstanceOf(GBufferPass)
-      expect(result.passes[1]).toBeInstanceOf(DeferredLightingPass)
-      expect(result.passes).toHaveLength(2)
+      expect(result.passes[0]).toBeInstanceOf(ShadowMapPass)
+      expect(result.passes[1]).toBeInstanceOf(GBufferPass)
+      expect(result.passes[2]).toBeInstanceOf(DeferredLightingPass)
+      expect(result.passes).toHaveLength(3)
       const { renderList, lights } = new RenderListBuilder().build({
         scene: result.scene,
         camera: result.camera,
@@ -35,14 +38,18 @@ describe('Deferred scene assembly', () => {
       expect(floor!.worldMatrix).not.toEqual(box!.worldMatrix)
       expect(floor!.material.shaderModule).toBe(box!.material.shaderModule)
       expect(lights).toHaveLength(1)
-      expect(result.light.castShadow).toBe(false)
+      expect(result.light.castShadow).toBe(true)
+      expect(result.light.shadow).toBeInstanceOf(DirectionalLightShadow)
+      expect(floor!.castShadow).toBe(false)
+      expect(box!.castShadow).toBe(true)
       expect(result.light.intensity).toBe(Math.PI)
       const resources = new Set<Resource>([
         floor!.geometry,
         box!.geometry,
         floor!.material,
         box!.material,
-        floor!.material.shaderModule
+        floor!.material.shaderModule,
+        result.light.shadow!
       ])
       for (const item of [floor!, box!]) {
         const parameter = item.material.getParameter('uBaseColorMap')!
@@ -51,11 +58,17 @@ describe('Deferred scene assembly', () => {
         expect(parameter.value).toBeInstanceOf(DataTexture2D)
         resources.add(parameter.value as DataTexture2D)
       }
-      expect(resources.size).toBe(7)
+      expect(resources.size).toBe(8)
+      const target = result.light.shadow!.target
+      const block = result.light.shadow!.block
+      expect(target.sceneReferenceCount).toBe(0)
+      expect(block.sceneReferenceCount).toBe(0)
       for (const resource of resources) expect(resource.sceneReferenceCount).toBe(1)
       for (const pass of result.passes) pass.dispose()
       result.scene.dispose()
       for (const resource of resources) expect(resource.disposed).toBe(true)
+      expect(target.disposed).toBe(true)
+      expect(block.disposed).toBe(true)
     } finally {
       for (const pass of result.passes) pass.dispose()
       result.scene.dispose()

@@ -1,4 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { mat4, vec4 } from 'gl-matrix'
 import { Engine } from '@/engine'
 import { openDeferredSceneSession } from '@/gui/games202/openDeferredSceneSession'
 import { Renderer } from '@/rendering/Renderer'
@@ -9,6 +10,102 @@ import { GBufferPass } from '@/rendering/passes/GBufferPass'
 import { Mesh } from '@/rendering/scene/Mesh'
 import { createDeferredScene } from '@/scenes/games202/deferred/createDeferredScene'
 import type { SceneContext } from '@/scenes/types/SceneContext'
+
+/**
+ * 将指定的地面世界点投影到 readPixels 的左下角坐标系。
+ * 用独立相机矩阵定位像素，不从受测阴影矩阵反推期望结果。
+ */
+function floorPixel(
+  f: Awaited<ReturnType<typeof fixture>>,
+  pixels: Uint8Array,
+  width: number,
+  height: number,
+  point: readonly [number, number, number]
+): number[] {
+  const world = mat4.create()
+  f.camera.copyWorldMatrixTo(world)
+  const view = mat4.invert(mat4.create(), world)!
+  const projection = mat4.create()
+  f.camera.copyProjectionMatrixTo(projection)
+  const clip = vec4.transformMat4(
+    vec4.create(),
+    [...point, 1],
+    mat4.multiply(mat4.create(), projection, view)
+  )
+  const x = Math.floor(((clip[0] / clip[3]) * 0.5 + 0.5) * width)
+  const y = Math.floor(((clip[1] / clip[3]) * 0.5 + 0.5) * height)
+  expect(x).toBeGreaterThanOrEqual(0)
+  expect(x).toBeLessThan(width)
+  expect(y).toBeGreaterThanOrEqual(0)
+  expect(y).toBeLessThan(height)
+  return Array.from(pixels.slice((y * width + x) * 4, (y * width + x) * 4 + 3))
+}
+
+/** 独立数值：128/255 线性反射率 × 5/sqrt(50)，精确显示编码约为 161。 */
+function expectLitFloor(rgb: number[]): void {
+  for (const value of rgb) expect(Math.abs(value - 161)).toBeLessThanOrEqual(3)
+}
+
+describe('Deferred hard shadow real GPU', () => {
+  /**
+   * @remarks
+   * [DESIGN-WEIGHT:3][deferred-shadow-view-to-light]
+   * 左后方地面点在方块投影内；镜像移动光源后遮挡应转到右侧。
+   * 没有深度比较、误用相机坐标、读取旧图，都会产生错误像素。
+   */
+  it('方块投影落在地面，移动光源后阴影随之移动', async () => {
+    const f = await fixture()
+    let pixels = f.render(128, 128)
+    expect(floorPixel(f, pixels, 128, 128, [-1.8, 0, -1.2])).toEqual([0, 0, 0])
+    expectLitFloor(floorPixel(f, pixels, 128, 128, [1.8, 0, -1.2]))
+    f.light.transform.setPosition([-3, 5, 4])
+    pixels = f.render(128, 128)
+    expectLitFloor(floorPixel(f, pixels, 128, 128, [-1.8, 0, -1.2]))
+    expect(floorPixel(f, pixels, 128, 128, [1.8, 0, -1.2])).toEqual([0, 0, 0])
+  })
+
+  /** caster 开关只影响深度生产，不影响该模型继续写入 GBuffer。 */
+  it('关闭方块投影后地面恢复光照，方块仍然可见', async () => {
+    const f = await fixture()
+    const box = f.scene.children.find(
+      (node) => node instanceof Mesh && node.name === 'Deferred box'
+    ) as Mesh
+    expect(floorPixel(f, f.render(128, 128), 128, 128, [-1.8, 0, -1.2])).toEqual([0, 0, 0])
+    box.castShadow = false
+    const pixels = f.render(128, 128)
+    expectLitFloor(floorPixel(f, pixels, 128, 128, [-1.8, 0, -1.2]))
+    expectFront(pixels, 128, 128)
+  })
+
+  /** 关闭阴影不能连 Lambert 一起关闭，也不能留下上帧的贴图绑定效果。 */
+  it('关闭灯光投影保留直接光照', async () => {
+    const f = await fixture()
+    f.render(128, 128)
+    f.light.castShadow = false
+    expectLitFloor(floorPixel(f, f.render(128, 128), 128, 128, [-1.8, 0, -1.2]))
+  })
+
+  /** 相机改变只改变观察方式；同一世界点是否被光遮挡不应改变。 */
+  it('移动相机及 resize 后，阴影仍在相同世界位置', async () => {
+    const f = await fixture()
+    f.render(128, 128)
+    f.camera.transform.setPosition([0, 5, 7])
+    f.camera.transform.setRotation([-Math.atan2(4, 7), 0, 0])
+    f.light.shadow!.setMapSize(256)
+    const pixels = f.render(96, 80)
+    expect(floorPixel(f, pixels, 96, 80, [-1.8, 0, -1.2])).toEqual([0, 0, 0])
+    expectLitFloor(floorPixel(f, pixels, 96, 80, [1.8, 0, -1.2]))
+    expect(f.light.shadow!.target.width).toBe(256)
+  })
+
+  /** 视锥外不能靠 CLAMP_TO_EDGE 得到边缘阴影，必须在采样前明确当作可见。 */
+  it('灯光覆盖范围外保持受光', async () => {
+    const f = await fixture()
+    f.render(128, 128)
+    f.light.shadow!.setExtent(0.2, 0.1, 20)
+    expectLitFloor(floorPixel(f, f.render(128, 128), 128, 128, [-1.8, 0, -1.2]))
+  })
+})
 
 /** 真实 SceneSetup/Renderer/Backend/GPU，不用手工 RenderItem 代替场景提取。 */
 async function fixture() {
