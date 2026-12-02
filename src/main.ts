@@ -8,11 +8,6 @@ import { WebGLNotSupportedError } from './errors/EngineError/WebGLError/WebGLNot
 import { WebGLExtensionError } from './errors/EngineError/WebGLError/WebGLExtensionError'
 import { ResourceLoadError } from './errors/EngineError/ResourceError/ResourceLoadError'
 import { EngineError } from './errors/EngineError/BaseError'
-import { ConfigNotFoundError } from './errors/EngineError/ConfigurationError/ConfigNotFoundError'
-import { ConfigParseError } from './errors/EngineError/ConfigurationError/ConfigParseError'
-import { NetworkTimeoutError } from './errors/EngineError/NetworkError/NetworkTimeoutError'
-import { NetworkOfflineError } from './errors/EngineError/NetworkError/NetworkOfflineError'
-import { HttpError } from './errors/EngineError/NetworkError/HTTPError'
 import { EngineInitializationError } from './errors/EngineError/EngineInitializationError'
 
 import { loadFFTOceanScene as loadFFTOceanSceneV4 } from './scenes/water/fftOcean/loadFFTOceanScene-multi-layers-v4'
@@ -161,48 +156,4 @@ function showErrorDialog(config: {
 function reportError(errorData: unknown) {
   // 发送到监控服务（Sentry、LogRocket等）
   logger.error('Report error:', errorData)
-}
-
-function loadDefaultConfig() {}
-
-function handleConfigError(error: unknown) {
-  if (error instanceof ConfigNotFoundError) {
-    showErrorDialog({
-      title: '配置文件不存在',
-      message: error.toUserMessage(),
-      detail: `请确保 ${error.configPath} 文件存在`,
-      actions: [
-        { label: '使用默认配置', onClick: () => loadDefaultConfig() },
-        { label: '刷新页面', onClick: () => location.reload() }
-      ]
-    })
-  } else if (error instanceof ConfigParseError) {
-    showErrorDialog({
-      title: '配置文件格式错误',
-      message: error.toUserMessage(),
-      detail: error.cause?.message,
-      actions: [
-        { label: '查看文档', href: '/docs/config.html' },
-        { label: '反馈问题', href: 'https://github.com/...' }
-      ]
-    })
-  } else if (error instanceof NetworkTimeoutError) {
-    showErrorDialog({
-      title: '网络超时',
-      message: error.toUserMessage(),
-      actions: [{ label: '重试', onClick: () => location.reload() }]
-    })
-  } else if (error instanceof NetworkOfflineError) {
-    showErrorDialog({
-      title: '网络离线',
-      message: error.toUserMessage(),
-      actions: [{ label: '刷新页面', onClick: () => location.reload() }]
-    })
-  } else if (error instanceof HttpError) {
-    showErrorDialog({
-      title: 'HTTP错误',
-      message: error.toUserMessage(),
-      detail: `URL: ${error.url}\nStatus: ${error.httpStatus}`
-    })
-  }
 }

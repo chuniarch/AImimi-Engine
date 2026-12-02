@@ -2,15 +2,14 @@
 // import './visualizers/createPointLightVisualizer'
 
 import { MeshRenderer } from '@/renderers/MeshRenderer'
-import { ILight } from './types/light'
+import type { ILight } from './types/light'
 import { createLightVisualizer } from './visualizers/createLightVisualizer'
 import { BaseRenderer } from '@/renderers/BaseRenderer'
 
-import { IDirectionalLight } from './directionalLight/types/directionalLight'
-import { IPointLight } from './pointLight/types/pointLight'
+import type { IDirectionalLight } from './directionalLight/types/directionalLight'
 import { Uniforms, UniformType } from '@/materials/types/Material'
 import { mat4 } from 'gl-matrix'
-import { IShadowCaster } from '@/renderers/passes/shadow/types/shadow'
+import type { IShadowCaster } from '@/renderers/passes/shadow/types/shadow'
 
 /**
  * 场景级光源管理系统
@@ -349,8 +348,7 @@ export class LightSystem {
         break
       case 'point': {
         // TODO: 点光源参数
-        const light = primaryLight as IPointLight
-        uniforms['uLightPos'] = { type: UniformType.THREE_FV, value: light.position }
+        uniforms['uLightPos'] = { type: UniformType.THREE_FV, value: primaryLight.position }
         break
       }
       case 'spot': {

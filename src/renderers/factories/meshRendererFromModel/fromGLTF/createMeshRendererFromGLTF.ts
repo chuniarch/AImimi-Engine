@@ -1,13 +1,13 @@
 import { logger } from '@/logging/Logger'
-import { MeshRendererFromGLTFConfig } from '../types/MeshRendererFromGLTFConfig'
+import type { MeshRendererFromGLTFConfig } from '../types/MeshRendererFromGLTFConfig'
 import { Uniforms, UniformType } from '@/materials/types/Material'
 import { Material } from '@/materials/Material'
 import { Shader } from '@/shaders/Shader'
 import { MeshRenderer } from '../../../MeshRenderer'
 import { Mesh } from '@/objects/Mesh'
-import { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
+import type { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
 import { Texture } from '@/textures/Texture'
-import { AttributeData } from '@/objects/types/Mesh'
+import type { AttributeData } from '@/objects/types/Mesh'
 import { createTexturesFromGLTF } from './createTexturesFromGLTF'
 
 // ============================================================
@@ -24,17 +24,13 @@ import { createTexturesFromGLTF } from './createTexturesFromGLTF'
  *
  * @example
  * ```ts
- * // scenes/CubeScene.ts 中
- * const meshDataList = await loadGLTF('assets/cube/', 'cube1')
+ * const meshDataList = await loadGLTF(modelConfig.path, modelConfig.name)
  * for (const data of meshDataList) {
- *   const renderer = await createMeshRenderer(gl, {
- *     meshData: data,
- *     vertexShaderPath: ShaderPaths.DIRECT_LIGHT_VERTEX,
- *     fragmentShaderPath: ShaderPaths.DIRECT_LIGHT_FRAGMENT,
- *     extraUniforms: {
- *       uLightVP: { type: UniformType.MATRIX_4FV, value: lightVPMatrix },
- *       uShadowMap: { type: UniformType.TEXTURE_2D, value: shadowFBO.getTexture(0) }
- *     }
+ *   const renderer = await createMeshRendererFromGLTF(gl, {
+ *     data,
+ *     vertShaderPath: modelConfig.vertShaderPath,
+ *     fragShaderPath: modelConfig.fragShaderPath,
+ *     rendererName: modelConfig.name
  *   })
  *   renderers.push(renderer)
  * }

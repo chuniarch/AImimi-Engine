@@ -14,8 +14,6 @@ export const ShaderPaths = {
   LIGHT_GIZMO_FRAGMENT: urlJoin(S, 'gizmo/lightGizmo/fragment.frag'),
 
   // ==================== Lighting & Shadow ====================
-  DIRECT_LIGHT_VERTEX: urlJoin(S, 'lighting/directLight/vertex.vert'),
-  DIRECT_LIGHT_FRAGMENT: urlJoin(S, 'lighting/directLight/fragment.frag'),
   // Shadow（共用 vertex）
   SHADOW_VERTEX: urlJoin(S, 'lighting/shadow/directional/vertex.vert'),
   // 两套 fragment
@@ -40,8 +38,6 @@ export const ShaderPaths = {
   /** 二阶 PRT 共用的 vertex shader，位置属性名称为 position。 */
   TWO_ORDER_SH_VERTEX: urlJoin(S, 'prt/sphericalHarmonics/order2/vertex.vert'),
   TWO_ORDER_SH_FRAGMENT: urlJoin(S, 'prt/sphericalHarmonics/order2/fragment.frag'),
-  THREE_ORDER_SH_VERTEX: urlJoin(S, 'prt/sphericalHarmonics/order3/vertex.vert'),
-  THREE_ORDER_SH_FRAGMENT: urlJoin(S, 'prt/sphericalHarmonics/order3/fragment.frag'),
 
   // ==================== Deferred ====================
   // G-Buffer
@@ -69,8 +65,6 @@ export const ShaderPaths = {
   CUBEMAP_LINEARIZE_VERTEX: urlJoin(S, 'environment/converters/linearize/vertex.vert'),
   CUBEMAP_LINEARIZE_FRAGMENT: urlJoin(S, 'environment/converters/linearize/fragment.frag'),
   // IBL
-  IRRADIANCE_VERTEX: urlJoin(S, 'environment/IBL/irradiance/vertex.vert'),
-  IRRADIANCE_FRAGMENT: urlJoin(S, 'environment/IBL/irradiance/fragment.frag'),
   IBL_PREFILTER_VERTEX: urlJoin(S, 'environment/IBL/prefilter/vertex.vert'),
   IBL_PREFILTER_FRAGMENT: urlJoin(S, 'environment/IBL/prefilter/fragment.frag'),
   IBL_BRDF_LUT_VERTEX: urlJoin(S, 'environment/IBL/brdfLUT/vertex.vert'),
@@ -91,7 +85,6 @@ export const ShaderPaths = {
   FFT_OCEAN_MULTI_LAYERS_FRAGMENT: urlJoin(S, 'water/fftOcean/fragment-multi-layers.frag'),
   // FFT Ocean -- Compute Shader
   FFT_STOCKHAM_VERTEX: urlJoin(S, 'water/fftOcean/compute/fftStockham/FFTStockham.vert'),
-  FFT_STOCKHAM_1D_FRAGMENT: urlJoin(S, 'water/fftOcean/compute/fftStockham/FFTStockham1D.frag'),
   FFT_STOCKHAM_2D_FRAGMENT: urlJoin(S, 'water/fftOcean/compute/fftStockham/FFTStockham2D.frag'),
   FFT_PACKED_ASSEMBLY_VERTEX: urlJoin(S, 'water/fftOcean/compute/packedAssembly/vertex.vert'),
   FFT_PACKED_ASSEMBLY_FRAGMENT: urlJoin(S, 'water/fftOcean/compute/packedAssembly/fragment.frag'),

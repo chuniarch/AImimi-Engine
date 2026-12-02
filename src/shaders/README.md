@@ -43,7 +43,6 @@ shaders/
 │   │   └── equirectToCubemap/← 等距柱状投影 (equirectangular) → 立方体贴图
 │   └── IBL/                  ← 基于图像的光照预计算 (Image-Based Lighting)
 │       ├── brdfLUT/          ← BRDF 查找表生成
-│       ├── irradiance/       ← 辐照度卷积（漫反射 IBL）
 │       └── prefilter/        ← 镜面预滤波（粗糙度分级 mipmap）
 │
 ├── gizmo/                    ← 调试辅助物（debug helper）
@@ -51,10 +50,8 @@ shaders/
 │   └── lightGizmo/           ← 光源位置指示器
 │
 ├── lighting/                 ← 光照计算
-│   ├── directLight/          ← 直接光（Blinn-Phong 等简单模型）
 │   ├── shadow/               ← 阴影计算
-│   │   ├── directional/      ← 方向光阴影（RGBA 打包 + 浮点深度纹理两版）
-│   │   └── point/            ← 点光源全方位阴影（cube shadow map）
+│   │   └── directional/      ← 方向光阴影（RGBA 打包 + 浮点深度纹理两版）
 │   └── pbr/                  ← 基于物理的渲染 (Physically-Based Rendering)
 │       ├── Cook-Torrance/    ← 经典微表面 BRDF
 │       └── Kulla-Conty/      ← 多次散射能量补偿
@@ -64,8 +61,7 @@ shaders/
 │
 ├── prt/                      ← 预计算辐射传输 (Precomputed Radiance Transfer)
 │   └── sphericalHarmonics/   ← 球谐光照
-│       ├── order2/           ← 2 阶球谐（4 系数）
-│       └── order3/           ← 3 阶球谐（9 系数）
+│       └── order2/           ← 2 阶球谐（9 个系数）
 │
 └── water/                    ← 水面相关
     ├── simpleWaves/          ← 解析式 GPU 波形（无需 CPU 配合）
@@ -78,8 +74,7 @@ shaders/
         ├── fragment-multi-layers.frag
         ├── compute/          ← GPU 计算着色器
         │   ├── realtimeSpectrum/    ← 时间演化的实时频谱
-        │   ├── fftStockham/         ← Stockham 自动排序 FFT（1D + 2D）
-        │   ├── fftButterflyShader/  ← Cooley-Tukey 蝶形 FFT（备选实现）
+        │   ├── fftStockham/         ← Stockham 二维 FFT
         │   └── packedAssembly/      ← IFFT 解包 + choppiness
         └── backup/           ← 历史版本备份（参考用，未启用）
 ```

@@ -3,7 +3,7 @@
  *
  * 功能：
  *   全屏 quad 的 NDC passthrough，把 attribute UV 透传到 fragment。
- *   配合 FFTStockham1D.frag / FFTStockham2D.frag，在 FBO 上做 stage-by-stage Stockham FFT。
+ *   配合 FFTStockham2D.frag，在 FBO 上做 stage-by-stage Stockham FFT。
  *
  * I/O：
  *   aVertexPosition — NDC 空间下的顶点位置（来自 FullScreenQuad）
