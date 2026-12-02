@@ -9,7 +9,7 @@ import { loadHW3BackendScene } from '@/scenes/games202/hw3/cave/loadHW3BackendSc
 import { loadHW4BackendScene } from '@/scenes/games202/hw4/loadHW4BackendScene'
 import { CAVE_SCENE_CONFIG_GBUFFER } from '@/scenes/games202/hw3/cave/_config/caveSceneConfig'
 import { BALL_SCENE_CONFIG } from '@/scenes/games202/hw4/_config/ballSceneConfig'
-import type { SceneContext } from '@/scenes/types/SceneContext'
+import type { Games202SessionContext } from './Games202SessionContext'
 import { mountDatGUI, unmountDatGUI } from '../_shared/mountGUI'
 import { Games202SceneSwitcher, HOMEWORK_NAMES, type HomeworkName } from './Games202SceneSwitcher'
 
@@ -154,12 +154,16 @@ function mountHW2GUI(options: HW2GUIOptions, reportFailure: (error: unknown) => 
 }
 
 /**
- * HW1/HW2 入口打开渲染会话之后、交出 disposer 之前失败：离开新模式，再传播原错误。
+ * 作业入口打开渲染会话之后、交出 disposer 之前失败：离开新模式，再传播原错误。
  *
  * 不离开的话会话一直占着设备，切换器以后的 beforeLoad（assertLegacyMode）都会被拒。
  * 离开也失败时两个错误一起抛出，不让清理错误盖掉入口错误。
  */
-function leaveRenderModeAfterFailedEntry(ctx: SceneContext, error: unknown, name: string): never {
+function leaveRenderModeAfterFailedEntry(
+  ctx: Games202SessionContext,
+  error: unknown,
+  name: string
+): never {
   try {
     ctx.engine.clearScene()
   } catch (cleanupError) {
@@ -183,14 +187,16 @@ function leaveRenderModeAfterFailedEntry(ctx: SceneContext, error: unknown, name
  * @remarks
  * [DESIGN-WEIGHT:3][games202-serialized-handoff]
  *
- * 每次进入新作业前：旧会话清理成功 → Engine 允许旧模式 → 清空旧 pass。
+ * 上一个作业先释放自己的会话，Engine 确认设备已交还后才打开下一项。
  * 四个作业的场景会话都从 ctx.engine 安装到 Backend。
  * 根 GUI 会观察所有 Promise rejection；初次加载失败也保留错误面板和退出能力。
  */
 // TODO(games202-root-session-owner): Engine.loadScene 目前不接管 loader 返回的
 // 根 GUI disposer。应用级热切换/销毁调用方需要保存并 await 此返回值；
 // 本批只保证本选择器内部 HW1↔HW2↔HW3↔HW4 的交接，不宣称整个应用卸载已闭环。
-export async function setupGames202HWSceneGUI(ctx: SceneContext): Promise<() => Promise<void>> {
+export async function setupGames202HWSceneGUI(
+  ctx: Games202SessionContext
+): Promise<() => Promise<void>> {
   const gui = mountDatGUI()
   const initialHomework: HomeworkName = 'HW2'
   const state = { scene: initialHomework, status: '初始化', error: '' }
@@ -231,17 +237,15 @@ export async function setupGames202HWSceneGUI(ctx: SceneContext): Promise<() => 
 
           /**
            * [DESIGN-WEIGHT:3][hw2-orbit-input-lifetime]
-           * Engine.create 的 canvas 是 DOM canvas；不控制 ctx.camera（旧 Three 相机）。
+           * 轨道输入挂在入口传入的 canvas 上。
            * 每次事件查询当前 binding，预设换相机后无需重新挂载 DOM listener。
            * target 与 createHW2Scene 的初始朝向一致；挂载不会改写初始取景。
            * 右键沿屏幕平面移动，0.8 是灵敏度倍率；此处不启用阻尼或另建帧循环。
            */
-          // TODO(engine-session-canvas-switch): 会话 canvas 可能不是 ctx.gl.canvas 之后，
-          // 输入要挂到会话 canvas 上；本批 WebGL1 会话与旧路径共用这块 canvas。
           let stopOrbit: () => void
           try {
             stopOrbit = mountOrbitCameraInput(
-              ctx.gl.canvas as HTMLCanvasElement,
+              ctx.canvas,
               () => (active && !closed ? (ctx.engine.currentSceneBinding?.camera ?? null) : null),
               name === 'HW4' || name === 'HW3'
                 ? {
@@ -312,11 +316,7 @@ export async function setupGames202HWSceneGUI(ctx: SceneContext): Promise<() => 
           return openDeferredSceneSession(ctx, reportFailure)
       }
     },
-    () => {
-      // 先校验，再接触旧 pass；context lost 或 Backend 未退出时绝不继续。
-      ctx.engine.assertLegacyMode()
-      ctx.renderer.clearRenderPasses()
-    }
+    () => ctx.engine.assertLegacyMode()
   )
 
   try {

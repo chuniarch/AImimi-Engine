@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { mat4, vec4 } from 'gl-matrix'
 import { Engine } from '@/engine'
-import { setupGames202HWSceneGUI } from '@/gui/games202/setup'
+import { loadGames202Scenes } from '@/scenes/games202/loadGames202Scene'
 import { Renderer } from '@/rendering/Renderer'
 import { WebGL1Backend } from '@/rendering/backend/webgl1/WebGL1Backend'
 import { requireNonNull } from '@/rendering/core/requireNonNull'
@@ -279,7 +279,7 @@ describe('HW1 real Mary + Floor / lit receiver', () => {
       }
     })
     await engine.loadScene(async (context) => {
-      close = await setupGames202HWSceneGUI(context)
+      close = await loadGames202Scenes(context)
     })
     engine.start()
     await vi.waitFor(() => expect(engine.currentSceneBinding).not.toBeNull(), { timeout: 15000 })

@@ -9,7 +9,6 @@ import { RenderPipeline } from '@/rendering/passes/RenderPipeline'
 import { GBufferPass } from '@/rendering/passes/GBufferPass'
 import { Mesh } from '@/rendering/scene/Mesh'
 import { createDeferredScene } from '@/scenes/games202/deferred/createDeferredScene'
-import type { SceneContext } from '@/scenes/types/SceneContext'
 
 /**
  * 将指定的地面世界点投影到 readPixels 的左下角坐标系。
@@ -259,7 +258,7 @@ describe('Deferred scene real GPU', () => {
     const createFBO = vi.spyOn(gl, 'createFramebuffer')
     const failures: unknown[] = []
     let close: (() => void) | undefined
-    let context!: SceneContext
+    const context = { engine, canvas }
     onTestFinished(() => {
       try {
         close?.()
@@ -273,10 +272,7 @@ describe('Deferred scene real GPU', () => {
         document.getElementById('performance-monitor')?.remove()
       }
     })
-    await engine.loadScene(async (ctx) => {
-      context = ctx
-      close = await openDeferredSceneSession(ctx, (error) => failures.push(error))
-    })
+    close = await openDeferredSceneSession(context, (error) => failures.push(error))
     engine.start()
     await vi.waitFor(() => expect(createFBO).toHaveBeenCalled(), { timeout: 10000 })
     const previous = engine.currentSceneBinding!.scene

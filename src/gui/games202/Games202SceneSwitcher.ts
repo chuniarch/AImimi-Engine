@@ -33,7 +33,7 @@ export class Games202SceneSwitcher {
 
   /**
    * @param load - 返回当前作业清理句柄；四个作业均不在此等待 session.ready。
-   * @param beforeLoad - 清理成功后执行的设备模式校验与旧 pass 清理屏障。
+   * @param beforeLoad - 上一项清理成功后，检查 Engine 是否允许打开下一项。
    */
   constructor(load: (name: HomeworkName) => Promise<SceneDisposer>, beforeLoad: () => void) {
     this.load = load

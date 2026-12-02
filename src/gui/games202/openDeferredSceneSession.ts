@@ -2,7 +2,7 @@ import { mountDatGUI, unmountDatGUI } from '@/gui/_shared/mountGUI'
 import { mountOrbitCameraInput } from '@/rendering/controls/mountOrbitCameraInput'
 import type { DirectionalLight } from '@/rendering/scene/lights/DirectionalLight'
 import { loadDeferredScene } from '@/scenes/games202/deferred/loadDeferredScene'
-import type { SceneContext } from '@/scenes/types/SceneContext'
+import type { Games202SessionContext } from './Games202SessionContext'
 
 /** 仅记录本入口的清理进度，不替代底层 Resource 的生命周期协议。 */
 interface CleanupTask {
@@ -92,7 +92,7 @@ function mountLightGUI(
 // TODO(deferred-async-retirement-owner): 加入真正异步资产加载前，需要让根选择器
 // 保留已退出但 ready 尚未结束的会话，才能重试切走后迟到的候选清理失败。
 export async function openDeferredSceneSession(
-  ctx: SceneContext,
+  ctx: Games202SessionContext,
   reportFailure: (error: unknown) => void
 ): Promise<() => void> {
   await ctx.engine.enterRenderMode()
@@ -101,7 +101,7 @@ export async function openDeferredSceneSession(
   const cleanup: CleanupTask[] = []
   try {
     const stopOrbit = mountOrbitCameraInput(
-      ctx.gl.canvas as HTMLCanvasElement,
+      ctx.canvas,
       () => (active ? (ctx.engine.currentSceneBinding?.camera ?? null) : null),
       { target: [0, 1, 0], minDistance: 0.5, maxDistance: 50, panSpeed: 0.8 }
     )

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setupGames202HWSceneGUI } from '@/gui/games202/setup'
 import { openDeferredSceneSession } from '@/gui/games202/openDeferredSceneSession'
 import { DirectionalLight } from '@/rendering/scene/lights/DirectionalLight'
-import type { SceneContext } from '@/scenes/types/SceneContext'
 
 /** 只替换 DOM/旧资产入口；新 root switcher 与 Deferred session GUI 使用真实实现。 */
 const ports = vi.hoisted(() => ({
@@ -59,14 +58,11 @@ function fixture() {
     }),
     assertLegacyMode: vi.fn(),
     clearScene: vi.fn(),
+    setScene: vi.fn(),
     onLoopFailure: () => () => undefined,
     currentSceneBinding: null
   }
-  const ctx = {
-    engine,
-    renderer: { clearRenderPasses: vi.fn() },
-    gl: { canvas: {} }
-  } as unknown as SceneContext
+  const ctx = { engine, canvas: {} as HTMLCanvasElement }
   const light = new DirectionalLight({ intensity: Math.PI, targetWorld: [0, 0, 0] })
   light.transform.setPosition([3, 5, 4])
   const dispose = vi.fn(() => {

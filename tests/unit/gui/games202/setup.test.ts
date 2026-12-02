@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setupGames202HWSceneGUI } from '@/gui/games202/setup'
-import type { SceneContext } from '@/scenes/types/SceneContext'
+import { PerspectiveCamera } from '@/rendering/scene/cameras/PerspectiveCamera'
+import { Scene } from '@/rendering/scene/Scene'
+import {
+  createDeferredScene,
+  type DeferredSceneBuildResult
+} from '@/scenes/games202/deferred/createDeferredScene'
+import { loadDeferredScene } from '@/scenes/games202/deferred/loadDeferredScene'
 import { DirectionalLight } from '@/rendering/scene/lights/DirectionalLight'
 import { DirectionalLightShadow } from '@/rendering/shadows/DirectionalLightShadow'
 
@@ -53,6 +59,19 @@ describe('Games202 GUI wiring', () => {
     vi.resetAllMocks()
     ports.orbit.mockReturnValue(ports.stopOrbit)
   })
+
+  function testEngine() {
+    return {
+      assertLegacyMode: vi.fn(),
+      enterRenderMode: vi.fn(async () => undefined),
+      setScene: vi.fn(),
+      clearScene: vi.fn(),
+      onLoopFailure: () => () => undefined,
+      currentSceneBinding: null
+    } satisfies Parameters<typeof setupGames202HWSceneGUI>[0]['engine']
+  }
+
+  const canvas = {} as HTMLCanvasElement
 
   /**
    * 直接触发 GUI 已登记的选择回调。
@@ -115,16 +134,8 @@ describe('Games202 GUI wiring', () => {
 
   it('HW4 installs a backend session and orbits the center of its ball array', async () => {
     const gui = guiFixture()
-    const engine = {
-      assertLegacyMode: vi.fn(),
-      enterRenderMode: vi.fn(),
-      onLoopFailure: () => () => undefined
-    }
-    const ctx = {
-      engine,
-      renderer: { clearRenderPasses: vi.fn() },
-      gl: { canvas: {} }
-    } as unknown as SceneContext
+    const engine = testEngine()
+    const ctx = { engine, canvas }
     ports.hw2.mockReturnValue({ ready: Promise.resolve(), dispose: vi.fn() })
     const dispose = vi.fn()
     ports.hw4.mockReturnValue({ ready: Promise.resolve(), dispose })
@@ -140,16 +151,8 @@ describe('Games202 GUI wiring', () => {
   /** HW1 与 HW2 使用同一个新 Engine 入口；pending I/O 不占住切换队列。 */
   it('HW1 只收到 Engine，加载 pending 时可退出，迟到 ready 不挂 GUI', async () => {
     const gui = guiFixture()
-    const engine = {
-      assertLegacyMode: vi.fn(),
-      onLoopFailure: () => () => undefined,
-      enterRenderMode: vi.fn(async () => undefined)
-    }
-    const ctx = {
-      engine,
-      renderer: { clearRenderPasses: vi.fn() },
-      gl: { canvas: {} }
-    } as unknown as SceneContext
+    const engine = testEngine()
+    const ctx = { engine, canvas }
     ports.hw2.mockReturnValue({ ready: Promise.resolve(), dispose: vi.fn() })
     let finish!: () => void
     const dispose = vi.fn()
@@ -198,15 +201,7 @@ describe('Games202 GUI wiring', () => {
       expect(ports.unmount).toHaveBeenCalledTimes(1)
       shadow.dispose()
     })
-    const ctx = {
-      engine: {
-        assertLegacyMode: vi.fn(),
-        onLoopFailure: () => () => undefined,
-        enterRenderMode: async () => undefined
-      },
-      renderer: { clearRenderPasses: vi.fn() },
-      gl: { canvas: {} }
-    } as unknown as SceneContext
+    const ctx = { engine: testEngine(), canvas }
     ports.hw2.mockReturnValue({ ready: Promise.resolve(), dispose: vi.fn() })
     ports.hw1.mockReturnValue({ ready: Promise.resolve(), current: { light, shadow }, dispose })
     ports.hw3.mockReturnValue({
@@ -243,28 +238,16 @@ describe('Games202 GUI wiring', () => {
     const events: string[] = []
 
     const engine = {
+      ...testEngine(),
       assertLegacyMode: () => {
         events.push('gate')
       },
-      onLoopFailure: () => () => undefined,
       enterRenderMode: async () => {
         events.push('enter')
       }
     }
 
-    const renderer = {
-      clearRenderPasses: () => {
-        events.push('clear')
-      }
-    }
-
-    // setup 只读这里提供的两个端口；
-    // 场景 loader 所需的其余 ctx 由 I/O double 接管。
-    const ctx = { engine, renderer, gl: { canvas: {} } } as unknown as SceneContext
-
-    ports.hw1.mockResolvedValue(() => {
-      events.push('dispose HW1')
-    })
+    const ctx = { engine, canvas }
 
     ports.hw2.mockImplementation(() => {
       events.push('load HW2')
@@ -300,16 +283,7 @@ describe('Games202 GUI wiring', () => {
     })
 
     // 先打开渲染会话，再把 Engine 交给 HW2；退出由 HW2 会话自己清场。
-    expect(events).toEqual([
-      'gate',
-      'clear',
-      'enter',
-      'load HW2',
-      'dispose HW2',
-      'gate',
-      'clear',
-      'enter'
-    ])
+    expect(events).toEqual(['gate', 'enter', 'load HW2', 'dispose HW2', 'gate', 'enter'])
 
     await close()
 
@@ -319,20 +293,10 @@ describe('Games202 GUI wiring', () => {
   })
 
   /** 不仅测试 switcher：验证 GUI catch 不会绕过退出失败继续加载。 */
-  it('HW2 退出失败显示错误，并阻止旧 loader 启动', async () => {
+  it('HW2 退出失败显示错误，并阻止 HW3 启动', async () => {
     const gui = guiFixture()
     const gate = vi.fn()
-    const clear = vi.fn()
-
-    const ctx = {
-      engine: {
-        assertLegacyMode: gate,
-        onLoopFailure: () => () => undefined,
-        enterRenderMode: async () => undefined
-      },
-      renderer: { clearRenderPasses: clear },
-      gl: { canvas: {} }
-    } as unknown as SceneContext
+    const ctx = { engine: { ...testEngine(), assertLegacyMode: gate }, canvas }
 
     ports.hw1.mockResolvedValue(() => undefined)
 
@@ -362,7 +326,6 @@ describe('Games202 GUI wiring', () => {
 
     expect(ports.hw3).not.toHaveBeenCalled()
     expect(gate).toHaveBeenCalledTimes(1)
-    expect(clear).toHaveBeenCalledTimes(1)
     // GPU 清理失败也必须先停输入，不能继续操纵正在退出的相机。
     expect(ports.stopOrbit).toHaveBeenCalledTimes(1)
 
@@ -375,15 +338,7 @@ describe('Games202 GUI wiring', () => {
   it('默认 HW2 pending 时选择 HW3，不被迟到的 ready 状态覆盖', async () => {
     const gui = guiFixture()
 
-    const ctx = {
-      engine: {
-        assertLegacyMode: () => undefined,
-        onLoopFailure: () => () => undefined,
-        enterRenderMode: async () => undefined
-      },
-      renderer: { clearRenderPasses: () => undefined },
-      gl: { canvas: {} }
-    } as unknown as SceneContext
+    const ctx = { engine: testEngine(), canvas }
 
     let finishHW2!: () => void
     let finishHW3!: () => void
@@ -419,23 +374,56 @@ describe('Games202 GUI wiring', () => {
     await close()
   })
 
+  it('HW3 加载中切到 HW4，迟到的 Cave 候选只释放一次，不覆盖 HW4', async () => {
+    const gui = guiFixture()
+    const engine = testEngine()
+    let finishCave!: (candidate: DeferredSceneBuildResult) => void
+    let caveSignal!: AbortSignal
+    let caveReady!: Promise<void>
+    ports.hw2.mockReturnValue({ ready: Promise.resolve(), dispose: vi.fn() })
+    ports.hw3.mockImplementation((host) => {
+      const session = loadDeferredScene(host, (signal) => {
+        caveSignal = signal
+        return new Promise((resolve) => {
+          finishCave = resolve
+        })
+      })
+      caveReady = session.ready
+      return session
+    })
+    ports.hw4.mockReturnValue({ ready: new Promise<void>(() => undefined), dispose: vi.fn() })
+
+    const close = await setupGames202HWSceneGUI({ engine, canvas })
+    gui.select('HW3')
+    await vi.waitFor(() => expect(ports.hw3).toHaveBeenCalledWith(engine))
+    gui.select('HW4')
+    await vi.waitFor(() => expect(gui.state.status).toBe('HW4 会话已打开'))
+    expect(caveSignal.aborted).toBe(true)
+    expect(ports.hw4).toHaveBeenCalledWith(engine)
+
+    const candidate = await createDeferredScene(new AbortController().signal)
+    const dispose = vi.spyOn(candidate.scene, 'dispose')
+    finishCave(candidate)
+    await caveReady
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(engine.setScene).not.toHaveBeenCalled()
+    expect(gui.state.status).toBe('HW4 会话已打开')
+    await close()
+  })
+
   /** 捕获第一个相机而不是查询当前 binding，会让预设切换后的相机失控。 */
   it('输入 getter 每次读取当前 HW2 camera，退出后始终返回 null', async () => {
     const gui = guiFixture()
-    let binding: { camera: object } | null = null
-    const canvas = {}
+    let binding: { scene: Scene; camera: PerspectiveCamera } | null = null
     const ctx = {
-      gl: { canvas },
+      canvas,
       engine: {
-        assertLegacyMode: () => undefined,
-        onLoopFailure: () => () => undefined,
-        enterRenderMode: async () => undefined,
+        ...testEngine(),
         get currentSceneBinding() {
           return binding
         }
-      },
-      renderer: { clearRenderPasses: () => undefined }
-    } as unknown as SceneContext
+      }
+    }
     ports.hw2.mockReturnValue({ ready: Promise.resolve(), dispose: () => undefined })
     ports.hw3.mockReturnValue({
       ready: new Promise<void>(() => undefined),
@@ -450,11 +438,13 @@ describe('Games202 GUI wiring', () => {
     // 验证实际 HW2 接线传入用户选择的倍率，而不是只修改控制器默认值。
     expect(options.panSpeed).toBe(0.8)
     expect(getCamera()).toBeNull()
-    const first = {}
-    const second = {}
-    binding = { camera: first }
+    const scene = new Scene()
+    const perspective = { fovY: 1, aspect: 1, near: 0.1, far: 10 }
+    const first = new PerspectiveCamera(perspective)
+    const second = new PerspectiveCamera(perspective)
+    binding = { scene, camera: first }
     expect(getCamera()).toBe(first)
-    binding = { camera: second }
+    binding = { scene, camera: second }
     expect(getCamera()).toBe(second)
     gui.select('HW3')
     await vi.waitFor(() => expect(ports.hw3).toHaveBeenCalledTimes(1))
@@ -471,15 +461,12 @@ describe('Games202 GUI wiring', () => {
     const gui = guiFixture()
     const clearScene = vi.fn()
     const ctx = {
-      gl: { canvas: {} },
+      canvas,
       engine: {
-        assertLegacyMode: () => undefined,
-        onLoopFailure: () => () => undefined,
-        enterRenderMode: async () => undefined,
+        ...testEngine(),
         clearScene
-      },
-      renderer: { clearRenderPasses: () => undefined }
-    } as unknown as SceneContext
+      }
+    }
     ports.hw2.mockImplementation(() => {
       throw new Error('mount failed')
     })
@@ -495,17 +482,15 @@ describe('Games202 GUI wiring', () => {
     const gui = guiFixture()
     const clearScene = vi.fn()
     const ctx = {
-      gl: { canvas: {} },
+      canvas,
       engine: {
-        assertLegacyMode: () => undefined,
-        onLoopFailure: () => () => undefined,
+        ...testEngine(),
         enterRenderMode: async () => {
           throw new Error('device unavailable')
         },
         clearScene
-      },
-      renderer: { clearRenderPasses: () => undefined }
-    } as unknown as SceneContext
+      }
+    }
     const close = await setupGames202HWSceneGUI(ctx)
     expect(gui.state.error).toBe('device unavailable')
     expect(ports.orbit).not.toHaveBeenCalled()
@@ -520,17 +505,14 @@ describe('Games202 GUI wiring', () => {
     const loadFailure = new Error('mount failed')
     const cleanupFailure = new Error('session cleanup failed')
     const ctx = {
-      gl: { canvas: {} },
+      canvas,
       engine: {
-        assertLegacyMode: () => undefined,
-        onLoopFailure: () => () => undefined,
-        enterRenderMode: async () => undefined,
+        ...testEngine(),
         clearScene: () => {
           throw cleanupFailure
         }
-      },
-      renderer: { clearRenderPasses: () => undefined }
-    } as unknown as SceneContext
+      }
+    }
     ports.hw2.mockImplementation(() => {
       throw loadFailure
     })
@@ -559,14 +541,9 @@ describe('Games202 GUI wiring', () => {
       return unsubscribe
     })
     const ctx = {
-      gl: { canvas: {} },
-      engine: {
-        assertLegacyMode: () => undefined,
-        onLoopFailure,
-        enterRenderMode: async () => undefined
-      },
-      renderer: { clearRenderPasses: () => undefined }
-    } as unknown as SceneContext
+      canvas,
+      engine: { ...testEngine(), onLoopFailure }
+    }
     ports.hw2.mockReturnValue({ ready: Promise.resolve(), dispose: () => undefined })
 
     const close = await setupGames202HWSceneGUI(ctx)
