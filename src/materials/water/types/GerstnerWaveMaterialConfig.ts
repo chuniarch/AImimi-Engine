@@ -1,5 +1,5 @@
-import { Vec2 } from '@/math/types/math'
-import { WaterMaterialConfig } from './WaterMaterialConfig'
+import type { Vec2 } from '@/math/types/math'
+import type { WaterMaterialConfig } from './WaterMaterialConfig'
 
 export interface GerstnerWaveParams {
   direction: Vec2 // 波浪传播方向

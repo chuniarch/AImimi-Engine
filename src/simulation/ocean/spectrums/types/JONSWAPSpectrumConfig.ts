@@ -1,4 +1,4 @@
-import { SpectrumSettings } from './SpectrumSettings'
+import type { SpectrumSettings } from './SpectrumSettings'
 
 export interface JONSWAPSpectrumConfig {
   /** 主子谱，一般用于主要风浪。 */

@@ -1,6 +1,6 @@
-import { Vec3 } from '@/math/types/math'
-import { SharedTextureData, SharedVertexData } from './SharedMeshData'
-import { TextureImageSource } from '@/textures/types/texture'
+import type { Vec3 } from '@/math/types/math'
+import type { SharedTextureData, SharedVertexData } from './SharedMeshData'
+import type { TextureImageSource } from '@/textures/types/texture'
 
 /** GLTF 加载后的纯数据，不含任何 GPU 资源 */
 export interface GLTFMeshData extends SharedVertexData, SharedTextureData {

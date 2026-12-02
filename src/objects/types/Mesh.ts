@@ -182,7 +182,7 @@ export interface AttributeData {
  * 这些类型可以直接传入 `gl.bufferData()`，
  * 用于创建 Vertex Buffer。
  */
-type TypedArrayType = Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array
+export type TypedArrayType = Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array
 
 /**
  * Attribute 数据类型（WebGL 常量）。
@@ -199,7 +199,7 @@ type TypedArrayType = Float32Array | Int8Array | Uint8Array | Int16Array | Uint1
  * | SHORT | 5122 |
  * | UNSIGNED_SHORT | 5123 |
  */
-type AttributeDataType =
+export type AttributeDataType =
   | WebGLRenderingContext['FLOAT'] // 5126
   | WebGLRenderingContext['BYTE'] // 5120
   | WebGLRenderingContext['UNSIGNED_BYTE'] // 5121
@@ -262,7 +262,7 @@ export interface IndexData {
  * OES_element_index_uint
  * ```
  */
-type IndexDataType =
+export type IndexDataType =
   | WebGLRenderingContext['UNSIGNED_BYTE'] // 5121
   | WebGLRenderingContext['UNSIGNED_SHORT'] // 5123
   | WebGLRenderingContext['UNSIGNED_INT'] // 5125

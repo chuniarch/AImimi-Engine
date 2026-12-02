@@ -1,7 +1,7 @@
-import { Vec3 } from '@/math/types/math'
+import type { Vec3 } from '@/math/types/math'
 // import { Transform } from '@/objects/utils/Transform'
-import { SharedTextureData, SharedVertexData } from './SharedMeshData'
-import { TextureImageSource } from '@/textures/types/texture'
+import type { SharedTextureData, SharedVertexData } from './SharedMeshData'
+import type { TextureImageSource } from '@/textures/types/texture'
 
 /** OBJ 加载后的纯数据，不含任何 GPU 资源 */
 export interface OBJMeshData extends SharedVertexData, SharedTextureData {

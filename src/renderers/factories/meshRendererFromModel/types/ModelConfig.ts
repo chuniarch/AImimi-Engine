@@ -1,6 +1,6 @@
-import { Material } from '@/materials/Material'
-import { Uniforms } from '@/materials/types/Material'
-import { Transform } from '@/objects/utils/Transform'
+import type { Material } from '@/materials/Material'
+import type { Uniforms } from '@/materials/types/Material'
+import type { Transform } from '@/objects/utils/Transform'
 
 export interface ModelConfig {
   name: string

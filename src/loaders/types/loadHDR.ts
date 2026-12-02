@@ -1,4 +1,4 @@
-import { HDRTextureExtension } from '@/_config/fileExtensions'
+import type { HDRTextureExtension } from '@/_config/fileExtensions'
 
 export interface HDRConfig {
   basePath: string

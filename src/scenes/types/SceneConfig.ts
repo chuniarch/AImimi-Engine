@@ -1,7 +1,7 @@
-import { ModelConfig } from '@/renderers/factories/meshRendererFromModel/types/ModelConfig'
-import { Vec3 } from '@/math/types/math'
-import { ILight } from '@/lights/types/light'
-import { LightGUIConfig } from '@/gui/light/types/setup'
+import type { ModelConfig } from '@/renderers/factories/meshRendererFromModel/types/ModelConfig'
+import type { Vec3 } from '@/math/types/math'
+import type { ILight } from '@/lights/types/light'
+import type { LightGUIConfig } from '@/gui/light/types/setup'
 
 /** 相机参数 */
 export interface CameraConfig {

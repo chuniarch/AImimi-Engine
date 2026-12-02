@@ -1,4 +1,4 @@
-import { ImageTextureExtension } from '@/_config/fileExtensions'
+import type { ImageTextureExtension } from '@/_config/fileExtensions'
 
 export interface CubeMapImagesConfig {
   basePath: string

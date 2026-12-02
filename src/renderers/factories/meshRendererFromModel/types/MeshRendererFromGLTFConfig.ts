@@ -1,6 +1,6 @@
-import { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
-import { Material } from '@/materials/Material'
-import { Uniforms } from '@/materials/types/Material'
+import type { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
+import type { Material } from '@/materials/Material'
+import type { Uniforms } from '@/materials/types/Material'
 
 // ============================================================
 //  配置接口

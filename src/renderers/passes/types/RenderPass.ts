@@ -1,5 +1,5 @@
-import { FrameContext } from '@/renderers/types/FrameContext'
-import { PerspectiveCamera } from 'three'
+import type { FrameContext } from '@/renderers/types/FrameContext'
+import type { PerspectiveCamera } from 'three'
 import type { RenderTargetScope } from '@/renderers/types/RenderTargetScope'
 
 // export interface RenderPass {

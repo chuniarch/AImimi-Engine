@@ -1,4 +1,4 @@
-import { AttributeData } from '@/objects/types/Mesh'
+import type { AttributeData } from '@/objects/types/Mesh'
 
 export interface GeometryData {
   attributes: AttributeData[]

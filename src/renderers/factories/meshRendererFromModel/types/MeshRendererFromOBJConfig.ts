@@ -1,6 +1,6 @@
-import { OBJMeshData } from '@/loaders/types/OBJMeshData'
-import { Material } from '@/materials/Material'
-import { Uniforms } from '@/materials/types/Material'
+import type { OBJMeshData } from '@/loaders/types/OBJMeshData'
+import type { Material } from '@/materials/Material'
+import type { Uniforms } from '@/materials/types/Material'
 
 export interface MeshRendererFromOBJConfig {
   /** OBJ 加载得到的纯数据 */

@@ -1,4 +1,4 @@
-import { BaseRenderer } from '@/renderers/BaseRenderer'
+import type { BaseRenderer } from '@/renderers/BaseRenderer'
 
 export interface HUDEntry {
   renderer: BaseRenderer

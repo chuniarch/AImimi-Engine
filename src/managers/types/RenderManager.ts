@@ -1,4 +1,4 @@
-import { FrameContext } from '@/renderers/types/FrameContext'
+import type { FrameContext } from '@/renderers/types/FrameContext'
 
 /**
  * 任何需要在渲染前做计算的模块都可以实现此接口，

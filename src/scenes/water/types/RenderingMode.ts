@@ -1,4 +1,4 @@
-import { LineRenderMode } from '@/renderers/types/LineRenderMode'
+import type { LineRenderMode } from '@/renderers/types/LineRenderMode'
 
 /**
  * 渲染模式

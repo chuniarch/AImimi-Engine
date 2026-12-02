@@ -1,5 +1,5 @@
 import type { ShadowConfig } from '@/renderers/passes/shadow/types/shadow'
-import { Vec3 } from '@/math/types/math'
+import type { Vec3 } from '@/math/types/math'
 
 /**
  * 光照朝向：二选一
@@ -12,7 +12,7 @@ import { Vec3 } from '@/math/types/math'
 /**
  * 方向光构造参数
  */
-type DirectionalLightParams =
+export type DirectionalLightParams =
   // LightAimMode &
   {
     radiance: Vec3

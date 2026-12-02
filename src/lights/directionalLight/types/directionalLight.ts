@@ -1,6 +1,6 @@
-import { ILight } from '@/lights/types/light'
-import { Vec3 } from '@/math/types/math'
-import { IDirectionalShadow } from '@/renderers/passes/shadow/types/shadow'
+import type { ILight } from '@/lights/types/light'
+import type { Vec3 } from '@/math/types/math'
+import type { IDirectionalShadow } from '@/renderers/passes/shadow/types/shadow'
 
 export interface IDirectionalLight extends ILight, IDirectionalShadow {
   type: 'directional'

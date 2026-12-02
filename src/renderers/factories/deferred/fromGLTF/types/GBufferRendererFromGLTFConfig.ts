@@ -1,4 +1,4 @@
-import { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
+import type { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
 
 export interface GBufferRendererFromGLTFConfig {
   /** 单个 GLTF mesh 数据（由调用方从 loadGLTF 的结果中取出） */

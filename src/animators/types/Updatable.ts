@@ -1,6 +1,6 @@
-import { FrameContext } from '@/renderers/types/FrameContext'
-import { PerspectiveCamera } from 'three'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import type { FrameContext } from '@/renderers/types/FrameContext'
+import type { PerspectiveCamera } from 'three'
+import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
 /**
  * 传递给 {@link Updatable.update} 的每帧上下文。

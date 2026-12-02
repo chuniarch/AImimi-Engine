@@ -7,7 +7,7 @@ export interface LightGUIConfig {
   worldSizeRange?: [number, number] // 例如 [0.5, 50]
 }
 
-interface PositionRange {
+export interface PositionRange {
   x: [number, number]
   y: [number, number]
   z: [number, number]

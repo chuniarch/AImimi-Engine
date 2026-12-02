@@ -1,4 +1,4 @@
-import { AttributeData } from './Mesh'
+import type { AttributeData } from './Mesh'
 
 export interface GridMeshData {
   posData: AttributeData

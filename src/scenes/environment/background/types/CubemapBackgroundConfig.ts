@@ -1,5 +1,5 @@
-import { HDRTextureExtension, ImageTextureExtension } from '@/_config/fileExtensions'
-import { Transform } from '@/objects/utils/Transform'
+import type { HDRTextureExtension, ImageTextureExtension } from '@/_config/fileExtensions'
+import type { Transform } from '@/objects/utils/Transform'
 
 export interface CubemapBackgroundConfig {
   /** cubemap 图片所在目录路径 */
