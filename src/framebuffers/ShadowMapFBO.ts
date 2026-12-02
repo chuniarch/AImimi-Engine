@@ -17,9 +17,9 @@ export class ShadowMapFBO {
   private gl: WebGLRenderingContext
   private fbo: FBO
 
-  readonly resolution: number
+  public readonly resolution: number
   /** 是否使用原生 depth texture */
-  readonly useDepthTexture: boolean
+  public readonly useDepthTexture: boolean
 
   constructor(gl: WebGLRenderingContext, resolution: number) {
     this.gl = gl

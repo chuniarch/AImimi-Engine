@@ -64,7 +64,7 @@ export abstract class Resource {
   protected abstract disposeCPUData(): void
 
   /** 只检查当前可用性，不增加引用、不触发清理。 */
-  public assertUsable(): void {
+  assertUsable(): void {
     if (this.disposed) {
       throw new ResourceDisposedError(this.resourceType)
     }

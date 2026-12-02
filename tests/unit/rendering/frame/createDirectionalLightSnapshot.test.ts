@@ -143,7 +143,7 @@ describe('createDirectionalLightSnapshot', () => {
   it('位置与方向使用同一次 world 读取，target getter 也只采样一次', () => {
     // Given: 可观察 getter 的真实子类模拟读取之间发生更新。
     class ChangingLight extends DirectionalLight {
-      reads = 0
+      public reads = 0
       override get targetWorld(): readonly [number, number, number] {
         this.reads += 1
         this.transform.setPosition([this.reads === 1 ? 0 : 10, 10, 0])

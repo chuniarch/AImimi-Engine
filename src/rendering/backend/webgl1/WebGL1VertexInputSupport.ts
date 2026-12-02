@@ -34,7 +34,7 @@ interface ProgramInput {
 export class WebGL1VertexInputSupport {
   private readonly gl: WebGLRenderingContext
 
-  readonly maxAttributes: number
+  public readonly maxAttributes: number
 
   private readonly inputs = new Map<WebGLProgram, readonly ProgramInput[]>()
   private lostValue = false

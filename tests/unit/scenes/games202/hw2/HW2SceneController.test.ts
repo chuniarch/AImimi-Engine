@@ -83,7 +83,7 @@ function preset(label: string): HW2ScenePreset {
 /** 用真实 Resource 生命周期确认 Scene 清理，而不是只检查 dispose mock 次数。 */
 class ProbeResource extends Resource {
   protected readonly resourceType = 'ProbeResource'
-  cpuDisposals = 0
+  public cpuDisposals = 0
 
   protected override disposeCPUData(): void {
     this.cpuDisposals += 1
@@ -116,12 +116,12 @@ function setupOf(entry: ReturnType<typeof built>): SceneSetup {
  * 被拒绝的安装也记下来，测试才能确认 Controller 交出的 Pass 由它自己释放。
  */
 class Host implements SceneHost {
-  current: { scene: Scene; camera: Camera; passes: readonly RenderPass[] } | null = null
-  installations: string[] = []
-  rejected: SceneSetup[] = []
-  clearCalls = 0
-  rejectInstall: unknown = null
-  rejectClear: unknown = null
+  public current: { scene: Scene; camera: Camera; passes: readonly RenderPass[] } | null = null
+  public installations: string[] = []
+  public rejected: SceneSetup[] = []
+  public clearCalls = 0
+  public rejectInstall: unknown = null
+  public rejectClear: unknown = null
 
   setScene(setup: SceneSetup): void {
     if (this.rejectInstall !== null) {

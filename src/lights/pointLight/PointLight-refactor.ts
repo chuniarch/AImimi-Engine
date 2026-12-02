@@ -2,7 +2,7 @@ import { Vec3 } from '@/math/types/math'
 import { IPointLight } from './types/pointLight'
 
 export class PointLight implements IPointLight {
-  readonly type = 'point' as const
+  public readonly type = 'point' as const
 
   public position: Vec3
   public color: Vec3

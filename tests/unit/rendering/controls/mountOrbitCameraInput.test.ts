@@ -7,10 +7,10 @@ import { PerspectiveCamera } from '@/rendering/scene/cameras/PerspectiveCamera'
 
 /** 仅替换浏览器事件表面；相机、Transform、矩阵计算均使用真实实现。 */
 class InputCanvas extends EventTarget {
-  clientHeight = 200
-  style = { touchAction: 'pan-y' }
-  ownerDocument = { defaultView: new EventTarget() }
-  captured: number | null = null
+  public clientHeight = 200
+  public style = { touchAction: 'pan-y' }
+  public ownerDocument = { defaultView: new EventTarget() }
+  public captured: number | null = null
 
   setPointerCapture(id: number): void {
     this.captured = id

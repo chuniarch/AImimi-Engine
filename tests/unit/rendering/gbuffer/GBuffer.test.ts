@@ -31,11 +31,11 @@ const IDENTITY: Mat4Tuple = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 /** 只替代设备边界；真实 Material/Geometry/RenderTarget 和 Pass 仍照常执行。 */
 class BoundaryBackend extends RecordingBackend {
-  failAt: 'enter' | 'draw' | 'exit' | null = null
-  readonly failure = new Error('injected device failure')
-  beforeDraw?: () => void
-  beforeScope?: () => void
-  afterScope?: () => void
+  public failAt: 'enter' | 'draw' | 'exit' | null = null
+  public readonly failure = new Error('injected device failure')
+  public beforeDraw?: () => void
+  public beforeScope?: () => void
+  public afterScope?: () => void
 
   override withRenderSurface(
     descriptor: RenderSurfaceScopeDescriptor,

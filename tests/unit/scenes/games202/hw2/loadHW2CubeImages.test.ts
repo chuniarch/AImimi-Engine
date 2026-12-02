@@ -10,15 +10,15 @@ import { loadHW2CubeImages } from '@/scenes/games202/hw2/internal/loadHW2CubeIma
  * 不模拟 loadHW2CubeImages 的并发、取消或清理逻辑。
  */
 class FakeImage {
-  static instances: FakeImage[] = []
+  public static instances: FakeImage[] = []
 
-  src = ''
-  crossOrigin: string | null = null
-  complete = false
-  naturalWidth = 0
-  naturalHeight = 0
-  onload: (() => void) | null = null
-  onerror: (() => void) | null = null
+  public src = ''
+  public crossOrigin: string | null = null
+  public complete = false
+  public naturalWidth = 0
+  public naturalHeight = 0
+  public onload: (() => void) | null = null
+  public onerror: (() => void) | null = null
 
   constructor() {
     FakeImage.instances.push(this)

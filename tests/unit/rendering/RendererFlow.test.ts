@@ -228,8 +228,8 @@ describe('Renderer → Builder → Pipeline → ForwardPass 联合契约', () =>
     const failure = new Error('second draw failed')
 
     class FailingBackend extends RecordingBackend {
-      fail = true
-      attempts = 0
+      public fail = true
+      public attempts = 0
 
       /** 先记录一次提交尝试，再在第二次尝试时注入可控制的失败。 */
       override draw(submission: DrawSubmission): void {

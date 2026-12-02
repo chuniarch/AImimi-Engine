@@ -14,14 +14,14 @@ const fetchText = vi.mocked(fetchTextWithTimeout)
 const originalPaths = { mary: ModelPaths.HW1_MARY, floor: ModelPaths.HW1_FLOOR }
 
 class FakeImage {
-  static instances: FakeImage[] = []
-  src = ''
-  crossOrigin: string | null = null
-  complete = false
-  naturalWidth = 0
-  naturalHeight = 0
-  onload: (() => void) | null = null
-  onerror: (() => void) | null = null
+  public static instances: FakeImage[] = []
+  public src = ''
+  public crossOrigin: string | null = null
+  public complete = false
+  public naturalWidth = 0
+  public naturalHeight = 0
+  public onload: (() => void) | null = null
+  public onerror: (() => void) | null = null
 
   constructor() {
     FakeImage.instances.push(this)

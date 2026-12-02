@@ -10,8 +10,8 @@ import { VertexAttribute, type VertexAttributeData } from '../VertexAttribute'
  * 布局、类型和容量在构造时固定。将来需要增长时应显式替换存储并使 VAO 失效。
  */
 export class DynamicAttributeStorage {
-  readonly itemSize: number
-  readonly normalized: boolean
+  public readonly itemSize: number
+  public readonly normalized: boolean
   private readonly data: VertexAttributeData
 
   constructor(source: VertexAttribute) {

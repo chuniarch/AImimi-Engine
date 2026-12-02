@@ -4,7 +4,7 @@ import fragmentSource from '@/shaders/deferred/screenSpaceDiffuse/fragment.frag?
 
 /** HW3 final display pass. The same completed GBuffer supplies receivers and ray hits. */
 export class ScreenSpaceDiffuseLightingPass extends DeferredLightingPass {
-  override readonly name = 'ScreenSpaceDiffuseLightingPass'
+  public override readonly name = 'ScreenSpaceDiffuseLightingPass'
 
   constructor(producer: GBufferPass) {
     super(producer, {

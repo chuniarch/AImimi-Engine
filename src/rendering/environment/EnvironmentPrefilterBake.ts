@@ -26,7 +26,7 @@ const MAX_SAMPLES = 1024
 export class EnvironmentPrefilterBake extends EnvironmentCubeBake {
   private readonly source: EnvironmentBaseBake
   protected override readonly resourceType = 'EnvironmentPrefilterBake'
-  readonly maxReflectionLod: number
+  public readonly maxReflectionLod: number
   private readonly sampleCount: number
   private readonly sourceMipmaps: boolean
 

@@ -9,7 +9,7 @@ import { MeshValidationError } from '@/errors/EngineError/MeshError/MeshValidati
 import { Uniforms } from '@/materials/types/Material'
 
 export abstract class BaseRenderer {
-  static idCount = 0 // 当前 BaseRenderer 对象的编号计数器，保证 id 和 name 的唯一性
+  public static idCount = 0 // 当前 BaseRenderer 对象的编号计数器，保证 id 和 name 的唯一性
   private id: number // 当前 BaseRenderer 对象的编号，保证 name 的唯一性
 
   public readonly gl: WebGLRenderingContext
@@ -44,7 +44,7 @@ export abstract class BaseRenderer {
   // private shadowCasters: Set<BaseRenderer> = new Set()
   // private shadowReceivers: Set<BaseRenderer> = new Set()
   // 里的数据就过时了。需要一个方法来做同步（暂时不知道是否需要）
-  onShadowFlagChanged?: (renderer: BaseRenderer) => void
+  public onShadowFlagChanged?: (renderer: BaseRenderer) => void
 
   constructor(
     gl: WebGLRenderingContext,

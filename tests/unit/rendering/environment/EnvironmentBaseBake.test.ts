@@ -8,10 +8,10 @@ import type { CubeFace } from '@/rendering/resources/textureTypes'
 import { RecordingBackend } from '../helpers/createRenderFixture'
 
 class BakeBackend extends RecordingBackend {
-  readonly faces: CubeFace[] = []
-  readonly mipmaps: RenderTexture[] = []
-  afterScope: (() => void) | undefined
-  onGenerate: (() => void) | undefined
+  public readonly faces: CubeFace[] = []
+  public readonly mipmaps: RenderTexture[] = []
+  public afterScope: (() => void) | undefined
+  public onGenerate: (() => void) | undefined
 
   override generateMipmaps(texture?: RenderTexture): void {
     if (!texture) throw new Error('expected a render texture')

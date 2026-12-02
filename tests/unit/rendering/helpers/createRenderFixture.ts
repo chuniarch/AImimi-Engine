@@ -97,9 +97,9 @@ export class RecordingBackend implements RenderBackend {
     this.readyValue = ready
   }
 
-  readonly events: string[] = []
-  readonly scopes: RenderSurfaceScopeDescriptor[] = []
-  readonly submissions: DrawSubmission[] = []
+  public readonly events: string[] = []
+  public readonly scopes: RenderSurfaceScopeDescriptor[] = []
+  public readonly submissions: DrawSubmission[] = []
 
   /** 上层本批不应调用 resize，记录它可发现职责越界。 */
   resizeDrawingBuffer(): void {

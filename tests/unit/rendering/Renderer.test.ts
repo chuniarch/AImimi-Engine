@@ -12,7 +12,7 @@ import { createRenderFixture, RecordingBackend } from './helpers/createRenderFix
 
 /** 记录次数但执行真实提取，不用空 mock 掩盖 Scene/Camera 读取行为。 */
 class CountingBuilder extends RenderListBuilder {
-  calls = 0
+  public calls = 0
 
   override build(view: RenderView): RenderListBuildResult {
     this.calls++

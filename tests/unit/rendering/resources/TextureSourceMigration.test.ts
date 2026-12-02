@@ -13,9 +13,9 @@ import { createFakeWebGL1TextureContext } from '../backend/fakes/createFakeWebGL
 
 /** Node图片边界替身；GPU颜色依旧由已有browser测试独立验证。 */
 class Bitmap {
-  width = 4
-  height = 4
-  close = vi.fn()
+  public width = 4
+  public height = 4
+  public close = vi.fn()
 }
 
 /** 六面容器保留同一图片身份，便于验证统一存储布局而非复制图片对象。 */

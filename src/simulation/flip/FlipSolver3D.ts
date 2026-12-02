@@ -6,12 +6,12 @@ import { FaceField } from './FaceField'
 
 /** 单线程固定步长 CPU 求解器。工作网格可复用；粒子的身份与持久运动状态归原池所有。 */
 export class FlipSolver3D {
-  readonly grid: MacGrid3D
+  public readonly grid: MacGrid3D
   private readonly pool: ParticlePool
-  readonly projection: PressureProjection
+  public readonly projection: PressureProjection
   private readonly transfer: ParticleToGridTransfer
   private readonly faces: FaceField[]
-  time = 0
+  public time = 0
 
   constructor(grid: MacGrid3D, pool: ParticlePool) {
     this.grid = grid

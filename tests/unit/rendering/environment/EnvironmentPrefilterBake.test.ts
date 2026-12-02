@@ -11,8 +11,8 @@ import type { CubeFace } from '@/rendering/resources/textureTypes'
 import { RecordingBackend } from '../helpers/createRenderFixture'
 
 class PrefilterBackend extends RecordingBackend {
-  readonly generated: RenderTexture[] = []
-  readonly draws: {
+  public readonly generated: RenderTexture[] = []
+  public readonly draws: {
     label: string | undefined
     source: TextureResource
     destination: RenderTexture
@@ -21,7 +21,7 @@ class PrefilterBackend extends RecordingBackend {
     roughness: number | undefined
     sampleCount: number | undefined
   }[] = []
-  afterScope: (() => void) | undefined
+  public afterScope: (() => void) | undefined
 
   override generateMipmaps(texture?: RenderTexture): void {
     if (!texture) throw new Error('expected a render texture')

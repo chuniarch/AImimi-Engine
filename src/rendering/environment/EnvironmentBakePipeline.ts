@@ -39,8 +39,8 @@ export interface EnvironmentBakeLease {
 /** 生产顺序的逆序回收，失败时保留尚未完成的子项。 */
 class EnvironmentBakeBatch extends Resource {
   protected override readonly resourceType = 'EnvironmentBakeBatch'
-  readonly children: Resource[] = []
-  readers = 0
+  public readonly children: Resource[] = []
+  public readers = 0
 
   protected override disposeCPUData(): void {
     while (this.children.length > 0) {

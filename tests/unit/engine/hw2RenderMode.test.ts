@@ -54,8 +54,8 @@ vi.mock('@/rendering/backend/webgl1/WebGL1Backend', () => ({
 
 vi.mock('@/renderers/WebGLRenderer', () => ({
   WebGLRenderer: class {
-    render = hooks.legacyRender
-    clearRenderPasses = hooks.legacyClear
+    public render = hooks.legacyRender
+    public clearRenderPasses = hooks.legacyClear
     getOverlayRenderPass() {
       return { dispose() {} }
     }
@@ -76,7 +76,7 @@ vi.mock('@/logging/Logger', () => ({
 
 vi.mock('@/monitors/PerformanceMonitor', () => ({
   PerformanceMonitor: class {
-    update = hooks.monitorUpdate
+    public update = hooks.monitorUpdate
   }
 }))
 
@@ -107,11 +107,11 @@ class Device implements RenderBackend {
     if (ready && !this.readyValue) this.epoch = {}
     this.readyValue = ready
   }
-  lastFailure: WebGLContextFailure | null = null
-  lastSuppressedError = null
-  scopes = 0
-  disposals = 0
-  failDispose = false
+  public lastFailure: WebGLContextFailure | null = null
+  public lastSuppressedError = null
+  public scopes = 0
+  public disposals = 0
+  public failDispose = false
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -203,12 +203,12 @@ function setupOf(pair: Pair, passes: readonly RenderPass[] = [new ForwardPass()]
  * failDispose 用来模拟旧 Pipeline 清理失败，onDispose 用来模拟释放回调重入。
  */
 class ProbePass implements RenderPass {
-  readonly name: string
+  public readonly name: string
   private readonly events: string[]
-  executions = 0
-  disposals = 0
-  failDispose: unknown = null
-  onDispose: (() => void) | null = null
+  public executions = 0
+  public disposals = 0
+  public failDispose: unknown = null
+  public onDispose: (() => void) | null = null
 
   constructor(name: string, events: string[] = []) {
     this.name = name

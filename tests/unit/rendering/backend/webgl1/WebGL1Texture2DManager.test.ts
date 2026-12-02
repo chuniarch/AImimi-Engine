@@ -60,18 +60,18 @@ function setup(float = false, linear = false, maxTextureSize = 4096) {
 
 /** Node 测试只模拟浏览器对象边界；像素方向由独立 browser 测试验证。 */
 class TestImage {
-  complete = true
-  naturalWidth = 2
-  naturalHeight = 2
-  width = 900
-  height = 900
+  public complete = true
+  public naturalWidth = 2
+  public naturalHeight = 2
+  public width = 900
+  public height = 900
 }
 
 /** close 后尺寸归零；Manager 不拥有图片，所以不能主动调用 close。 */
 class TestBitmap {
-  width = 2
-  height = 2
-  close = vi.fn(() => {
+  public width = 2
+  public height = 2
+  public close = vi.fn(() => {
     this.width = 0
     this.height = 0
   })

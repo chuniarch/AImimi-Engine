@@ -5,7 +5,7 @@ import { EnvironmentBrdfLutBake } from '@/rendering/environment/EnvironmentBrdfL
 import { RecordingBackend } from '../helpers/createRenderFixture'
 
 class LutBackend extends RecordingBackend {
-  afterScope: (() => void) | undefined
+  public afterScope: (() => void) | undefined
 
   override withRenderSurface(
     descriptor: RenderSurfaceScopeDescriptor,

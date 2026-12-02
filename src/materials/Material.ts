@@ -4,7 +4,7 @@ import { UniformEntry, UniformType, type Uniforms } from '@/materials/types/Mate
 import { assertNever } from '@/errors/helper/helpers'
 
 export class Material {
-  static idCount = 0 // 当前 Material 对象的编号计数器，保证 id 和 name 的唯一性
+  public static idCount = 0 // 当前 Material 对象的编号计数器，保证 id 和 name 的唯一性
   private id: number // 当前 Material 对象的编号，保证 name 的唯一性
 
   public readonly name: string

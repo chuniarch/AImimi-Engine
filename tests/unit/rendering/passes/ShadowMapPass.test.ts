@@ -19,9 +19,9 @@ import { createRenderFixture, RecordingBackend } from '../helpers/createRenderFi
  * enter 模拟绑定/清屏，leave 模拟恢复输出状态；leave 抛错意味着结果仍不能发布。
  */
 class FaultBackend extends RecordingBackend {
-  onEnter?: () => void
-  onDraw?: (submission: DrawSubmission) => void
-  onLeave?: () => void
+  public onEnter?: () => void
+  public onDraw?: (submission: DrawSubmission) => void
+  public onLeave?: () => void
 
   override withRenderSurface(
     descriptor: RenderSurfaceScopeDescriptor,

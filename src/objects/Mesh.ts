@@ -17,7 +17,7 @@ import { MeshVAOCreationError } from '@/errors/EngineError/MeshError/MeshVAOCrea
 //  Mesh 类（管理几何数据、VBO、attribute locations）
 // ============================================================
 export class Mesh {
-  static idCount = 0 // 当前 Mesh 对象的编号计数器，保证 id 和 name 的唯一性
+  public static idCount = 0 // 当前 Mesh 对象的编号计数器，保证 id 和 name 的唯一性
   private id: number // 当前 Mesh 对象的编号，保证 name 的唯一性
 
   protected gl: WebGLRenderingContext

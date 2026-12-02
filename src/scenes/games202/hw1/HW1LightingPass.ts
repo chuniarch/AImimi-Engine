@@ -30,7 +30,7 @@ export function createHW1LightBlock(): ParameterBlock {
 export class HW1LightingPass implements RenderPass {
   private readonly lightUUID: string
   private readonly block: ParameterBlock
-  readonly name = 'HW1LightingPass'
+  public readonly name = 'HW1LightingPass'
   private disposed = false
 
   constructor(lightUUID: string, block: ParameterBlock) {

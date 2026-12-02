@@ -20,8 +20,8 @@ const IDENTITY: Mat4Tuple = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 /** 只替换设备边界，在进入默认 framebuffer 前模拟同步回调。 */
 class BoundaryBackend extends RecordingBackend {
-  beforeDefault?: () => void
-  failShadow = false
+  public beforeDefault?: () => void
+  public failShadow = false
   override withRenderSurface(
     descriptor: RenderSurfaceScopeDescriptor,
     callback: () => undefined

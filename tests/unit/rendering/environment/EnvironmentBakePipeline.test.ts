@@ -19,8 +19,8 @@ const file = {
 } as const
 
 class PipelineBackend extends RecordingBackend {
-  onDraw: ((submission: DrawSubmission) => void) | undefined
-  afterScope: (() => void) | undefined
+  public onDraw: ((submission: DrawSubmission) => void) | undefined
+  public afterScope: (() => void) | undefined
 
   override generateMipmaps(): void {
     this.events.push('mipmaps')

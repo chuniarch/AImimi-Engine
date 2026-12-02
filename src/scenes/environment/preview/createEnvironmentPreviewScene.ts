@@ -59,8 +59,8 @@ class EnvironmentPreviewPass implements RenderPass {
   private readonly environment: EnvironmentBakePipeline
   private readonly block: ParameterBlock
   private readonly fallback: PreviewTextures
-  readonly name = 'EnvironmentPreviewPrepare'
-  lastCleanupError: unknown = null
+  public readonly name = 'EnvironmentPreviewPrepare'
+  public lastCleanupError: unknown = null
   private lease: EnvironmentBakeLease | null = null
   private bound: EnvironmentBakeResult | null = null
   private disposed = false

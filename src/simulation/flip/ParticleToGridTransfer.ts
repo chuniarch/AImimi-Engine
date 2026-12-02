@@ -163,12 +163,12 @@ function requireParticles(input: P2GParticleData, grid: MacGrid3D): P2GParticleD
  * 改变网格分辨率应新建本对象；CPU 生命周期由求解器持有/放开引用，不依赖 WebGL context。
  */
 export class ParticleToGridTransfer {
-  readonly grid: MacGrid3D
-  readonly u: P2GFaceData
-  readonly v: P2GFaceData
-  readonly w: P2GFaceData
+  public readonly grid: MacGrid3D
+  public readonly u: P2GFaceData
+  public readonly v: P2GFaceData
+  public readonly w: P2GFaceData
   /** 三份 sums、三份 weights、三份 valid 的字节总数，不含 grid 本身。 */
-  readonly workspaceByteLength: number
+  public readonly workspaceByteLength: number
   private readonly uWork: FaceAccumulator
   private readonly vWork: FaceAccumulator
   private readonly wWork: FaceAccumulator

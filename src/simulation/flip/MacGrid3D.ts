@@ -59,23 +59,23 @@ function requireIndex(value: number, size: number, field: string): void {
  */
 export class MacGrid3D {
   /** 固定的三个格子数；改变分辨率应建立新网格并重新初始化场。 */
-  readonly nx: number
-  readonly ny: number
-  readonly nz: number
+  public readonly nx: number
+  public readonly ny: number
+  public readonly nz: number
   /** h，单位 m。 */
-  readonly cellSize: number
+  public readonly cellSize: number
   /** 复制并冻结的最小角位置。 */
-  readonly origin: GridPoint3D
+  public readonly origin: GridPoint3D
   /** 格心采样总数；本课未分配 pressure 数组。 */
-  readonly cellCount: number
+  public readonly cellCount: number
   /** 三份当前速度数组的实际总字节数，不含对象与后续临时区。 */
-  readonly velocityByteLength: number
+  public readonly velocityByteLength: number
   /** x 面速度，尺寸 (nx+1) × ny × nz。 */
-  readonly u: Float64Array
+  public readonly u: Float64Array
   /** y 面速度，尺寸 nx × (ny+1) × nz。 */
-  readonly v: Float64Array
+  public readonly v: Float64Array
   /** z 面速度，尺寸 nx × ny × (nz+1)。 */
-  readonly w: Float64Array
+  public readonly w: Float64Array
   private readonly maxCorner: GridPoint3D
 
   /**

@@ -35,7 +35,7 @@ export class DirectionalLight implements IDirectionalLight {
   // ============================================================
 
   /** 光源类型标识，用于 switch 判别 */
-  readonly type = 'directional' as const
+  public readonly type = 'directional' as const
 
   /** 是否投射阴影 */
   public readonly castShadow: boolean

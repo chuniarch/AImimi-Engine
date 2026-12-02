@@ -25,10 +25,10 @@ const IDENTITY: Mat4Tuple = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 /** 只替代设备边界；保留真实 Pass、资源、灯光快照和完成记录。 */
 class BoundaryBackend extends RecordingBackend {
-  failAt: 'enter' | 'draw' | 'exit' | null = null
-  readonly failure = new Error('device boundary failed')
-  beforeDraw?: () => void
-  beforeScope?: () => void
+  public failAt: 'enter' | 'draw' | 'exit' | null = null
+  public readonly failure = new Error('device boundary failed')
+  public beforeDraw?: () => void
+  public beforeScope?: () => void
 
   override withRenderSurface(
     descriptor: RenderSurfaceScopeDescriptor,

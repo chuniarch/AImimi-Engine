@@ -206,11 +206,11 @@ describe('WebGL1TextureManager', () => {
 
   it('HTMLImageElement 使用 natural 尺寸并拒绝未加载图片', () => {
     class ImageDouble {
-      complete = true
-      naturalWidth = 4
-      naturalHeight = 4
-      width = 1
-      height = 1
+      public complete = true
+      public naturalWidth = 4
+      public naturalHeight = 4
+      public width = 1
+      public height = 1
     }
 
     vi.stubGlobal('HTMLImageElement', ImageDouble)
@@ -262,9 +262,9 @@ describe('WebGL1TextureManager', () => {
 
   it('ImageBitmap 使用像素尺寸，拒绝已关闭或尺寸不一致的面，不替 owner close', () => {
     class BitmapDouble {
-      width = 4
-      height = 4
-      close = vi.fn()
+      public width = 4
+      public height = 4
+      public close = vi.fn()
     }
 
     vi.stubGlobal('ImageBitmap', BitmapDouble)

@@ -3,14 +3,14 @@ import { MacGrid3D } from './MacGrid3D'
 /** 箱外视为静止固壁，箱内无粒子格为空气。压力势 q=dt*p/rho，空气取零。 */
 export class PressureProjection {
   private readonly grid: MacGrid3D
-  readonly liquid: Uint8Array
-  readonly potential: Float64Array
+  public readonly liquid: Uint8Array
+  public readonly potential: Float64Array
   private readonly divergence: Float64Array
   private readonly active: number[] = []
   private readonly neighbors: Int32Array
   private readonly diagonal: Uint8Array
-  beforeRms = 0
-  afterRms = 0
+  public beforeRms = 0
+  public afterRms = 0
 
   constructor(grid: MacGrid3D) {
     this.grid = grid
