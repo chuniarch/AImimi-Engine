@@ -225,6 +225,10 @@ export async function prepareCourse({ sourceRoot, projectRoot }) {
     )
   )
 
+  // Preserve historical lesson line numbers after the referenced engine files retire.
+  const retiredProjectSources = JSON.parse(
+    await readFile(join(TEMPLATES, 'retired-project-sources.json'), 'utf8')
+  )
   const snapshots = Object.create(null)
   for (const [path, buffer] of files) {
     if (!path.endsWith('.html')) continue
@@ -245,6 +249,10 @@ export async function prepareCourse({ sourceRoot, projectRoot }) {
         !ref.path.startsWith('claude-workspace/webgl1-backend/teach/assets/build/')
       ) {
         throw new Error(`Review this new main-checkout reference before publication: ${ref.path}`)
+      }
+      if (ref.kind === 'project' && Object.hasOwn(retiredProjectSources, ref.path)) {
+        snapshots[key] = retiredProjectSources[ref.path]
+        continue
       }
       const root = ref.kind === 'project' ? projectRoot : mainRoot
       const actual = await requireInside(root, resolve(root, ref.path))

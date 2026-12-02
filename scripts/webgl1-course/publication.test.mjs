@@ -128,3 +128,15 @@ test('single-quoted references are checked and an unchanged apply performs no pu
   await f.put(f.sourceRoot, 'lessons/0003-new.html', "<script src='../assets/missing.js'></script>")
   await assert.rejects(prepareCourse(f), /Missing course dependency/)
 })
+
+test('retired lesson source remains readable on a first publication', async (t) => {
+  const f = await fixture(t)
+  const oldLoader = 'src/loaders/loadPRTSHTxt-old.ts'
+  await f.put(f.sourceRoot, 'lessons/0003-history.html', `<a data-src="${oldLoader}:69">旧版</a>`)
+  const prepared = await prepareCourse(f)
+  const bundle = prepared.files.get('reference/sources.js').toString()
+  const sources = JSON.parse(bundle.slice('window.RTeachSources = '.length))
+  assert.match(sources[`project:${oldLoader}`], /export async function loadPRTSHTxt/)
+  await f.put(f.sourceRoot, 'lessons/0004-missing.html', '<a data-src="src/missing.ts">源码</a>')
+  await assert.rejects(prepareCourse(f), { code: 'ENOENT' })
+})
