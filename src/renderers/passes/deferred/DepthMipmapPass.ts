@@ -1,6 +1,6 @@
-import { FrameContext } from '@/renderers/types/FrameContext'
+import type { FrameContext } from '@/renderers/types/FrameContext'
 import { PerspectiveCamera } from 'three'
-import { RenderPass } from '../types/RenderPass'
+import type { RenderPass } from '../types/RenderPass'
 import { DepthMipmapFBO } from '@/framebuffers/DepthMipmapFBO'
 import { GBufferFBO } from '@/framebuffers/GBufferFBO'
 import { FullScreenQuad } from '@/objects/FullScreenQuad'

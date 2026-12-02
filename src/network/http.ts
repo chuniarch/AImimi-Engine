@@ -1,5 +1,5 @@
 import { NetworkTimeoutError } from '@/errors/EngineError/NetworkError/NetworkTimeoutError'
-import { FetchOptions } from './types/fetch-options'
+import type { FetchOptions } from './types/fetch-options'
 import { NetworkError } from '@/errors/EngineError/NetworkError/BaseError'
 
 /**

@@ -1,4 +1,4 @@
-import { FrameContext } from './types/FrameContext'
+import type { FrameContext } from './types/FrameContext'
 
 /**
  * 帧时钟：唯一负责构建 FrameContext

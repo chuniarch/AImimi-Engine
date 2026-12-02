@@ -6,7 +6,7 @@ import type { Spectrum } from '../spectrums/Spectrum'
 // import { FFTSpectrumEvolutionConfig } from './types/FFTSpectrumEvolutionConfig'
 // import { InitialSpectrumConfig } from './types/InitialSpectrumConfig'
 // import { FFTOceanLayerRuntimeConfig } from './types/FFTOceanLayerRuntimeConfig'
-import { FFTOceanLayerPreparationInput } from './types/FFTOceanLayerPreparationInput'
+import type { FFTOceanLayerPreparationInput } from './types/FFTOceanLayerPreparationInput'
 
 /**
  * 将已经由上层选定、校验完成的 Spectrum 采样为单层初始频谱。

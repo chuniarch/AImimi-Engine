@@ -1,6 +1,6 @@
 import { TextureCreationError } from '@/errors/EngineError/TextureError/TextureCreationError'
 import { TextureLoadError } from '@/errors/EngineError/TextureError/TextureLoadError'
-import { MipmappedCubemapFBOOptions } from './types/MipmappedCubemapFBO'
+import type { MipmappedCubemapFBOOptions } from './types/MipmappedCubemapFBO'
 
 export class MipmappedCubemapFBO {
   private gl: WebGLRenderingContext

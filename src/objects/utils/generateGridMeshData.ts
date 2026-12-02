@@ -1,4 +1,4 @@
-import { GridMeshData } from '../types/WaterSurface'
+import type { GridMeshData } from '../types/WaterSurface'
 
 /**
  * 生成创建 Grid Mesh 所需的数据

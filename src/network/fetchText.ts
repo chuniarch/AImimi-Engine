@@ -1,6 +1,6 @@
 import { HttpError } from '@/errors/EngineError/NetworkError/HTTPError'
 import { fetchWithTimeout } from './http'
-import { FetchOptions } from './types/fetch-options'
+import type { FetchOptions } from './types/fetch-options'
 
 /**
  * 获取文本内容：检查 HTTP 状态，再读出全文。

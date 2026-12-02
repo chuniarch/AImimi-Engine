@@ -1,10 +1,10 @@
-import { RenderManager } from '@/managers/types/RenderManager'
+import type { RenderManager } from '@/managers/types/RenderManager'
 import { Material } from '@/materials/Material'
 import { Mesh } from '@/objects/Mesh'
 import { Shader } from '@/shaders/Shader'
 import { mat3, mat4 } from 'gl-matrix'
 import { PerspectiveCamera } from 'three'
-import { FrameContext } from './types/FrameContext'
+import type { FrameContext } from './types/FrameContext'
 import { MeshValidationError } from '@/errors/EngineError/MeshError/MeshValidationError'
 import { Uniforms } from '@/materials/types/Material'
 

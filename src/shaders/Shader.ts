@@ -3,12 +3,12 @@ import { HttpError } from '@/errors/EngineError/NetworkError/HTTPError'
 import { NetworkTimeoutError } from '@/errors/EngineError/NetworkError/NetworkTimeoutError'
 import { ShaderLoadError } from '@/errors/EngineError/ShaderError/ShaderLoadError'
 import { fetchTextWithTimeout } from '@/network/fetchText'
-import { ShaderCode, ShaderFile, ShaderStage } from './types/Shader'
+import type { ShaderCode, ShaderFile, ShaderStage } from './types/Shader'
 import { ShaderCreationError } from '@/errors/EngineError/ShaderError/ShaderCreationError'
 import { ShaderCompilationError } from '@/errors/EngineError/ShaderError/ShaderCompilationError'
 import { ShaderLinkError } from '@/errors/EngineError/ShaderError/ShaderLinkError'
 import { mat4, vec2, vec3 } from 'gl-matrix'
-import { Vec2, Vec3 } from '@/math/types/math'
+import type { Vec2, Vec3 } from '@/math/types/math'
 
 // ============================================================
 // Shader 类（只负责编译和工具方法）

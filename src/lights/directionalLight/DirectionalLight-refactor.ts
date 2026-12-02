@@ -1,8 +1,8 @@
-import { Vec3 } from '@/math/types/math'
+import type { Vec3 } from '@/math/types/math'
 import { mat4, vec3 } from 'gl-matrix'
-import { IDirectionalLight } from './types/directionalLight'
-import { DirectionalLightParams } from './types/DirectionalLightParams'
-import { ShadowConfig } from '@/renderers/passes/shadow/types/shadow'
+import type { IDirectionalLight } from './types/directionalLight'
+import type { DirectionalLightParams } from './types/DirectionalLightParams'
+import type { ShadowConfig } from '@/renderers/passes/shadow/types/shadow'
 import { DEFAULT_SHADOW_CONFIG } from '@/renderers/passes/shadow/_config/defaultConfig'
 import { DirectionalLightConfigError } from '@/errors/EngineError/LightError/DirectionalLightConfigError'
 

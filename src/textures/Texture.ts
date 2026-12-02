@@ -1,7 +1,7 @@
 import { TextureCreationError } from '@/errors/EngineError/TextureError/TextureCreationError'
 import { isPowerOf2 } from '@/math/isPowerOf2'
 import type { Vec3 } from '@/math/types/math'
-import { TextureImageSource } from './types/texture'
+import type { TextureImageSource } from './types/texture'
 
 export class Texture {
   private static cache = new Map<string, Texture>() // 2D 纹理缓存

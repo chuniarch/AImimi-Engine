@@ -3,7 +3,7 @@ import { TextureCreationError } from '@/errors/EngineError/TextureError/TextureC
 import { WebGLExtensionError } from '@/errors/EngineError/WebGLError/WebGLExtensionError'
 import { FramebufferIncompleteError } from '../errors/EngineError/FramebufferError/FramebufferIncompleteError'
 import { RenderbufferCreationError } from '@/errors/EngineError/FramebufferError/RenderbufferCreationError'
-import { ColorTextureConfig, FBOOptions } from './types/FBO'
+import type { ColorTextureConfig, FBOOptions } from './types/FBO'
 import { getCapabilities } from '@/_config/glCapabilities'
 import { isPowerOf2 } from '@/math/isPowerOf2'
 import { FramebufferReleaseError } from '@/errors/EngineError/FramebufferError/FramebufferReleaseError'

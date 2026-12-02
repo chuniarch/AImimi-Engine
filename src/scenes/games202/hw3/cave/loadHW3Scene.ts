@@ -12,7 +12,7 @@ import { LightSystem } from '@/lights/LightSystem'
 import { MeshRenderer } from '@/renderers/MeshRenderer'
 import { ShadowRenderPass } from '@/renderers/passes/shadow/ShadowRenderPass'
 import { LightNotFoundError } from '@/errors/EngineError/LightError/LightNotFoundError'
-import { SceneContext } from '@/scenes/types/SceneContext'
+import type { SceneContext } from '@/scenes/types/SceneContext'
 import { GUI } from 'dat.gui'
 import { mountDatGUI, unmountDatGUI } from '@/gui/_shared/mountGUI'
 
@@ -27,7 +27,6 @@ import { mountDatGUI, unmountDatGUI } from '@/gui/_shared/mountGUI'
 /** Cave 场景加载函数 */
 export async function loadHW3Scene(ctx: SceneContext) {
   const { gl, renderer, camera, controls } = ctx
-  // const config = CAVE_SCENE_CONFIG_DIRECTIONAL_LIGHT
   const config = CAVE_SCENE_CONFIG_GBUFFER
   const { cameraConfig, modelConfigs, lightConfigs } = config
 

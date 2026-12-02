@@ -1,10 +1,10 @@
 import { logger } from '@/logging/Logger'
-import { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
+import type { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
 import { Texture } from '@/textures/Texture'
 import { GLTF_TEXTURE_UNIFORM_MAP } from '../constants/gltfTextureUniformMap'
 import { TEXTURE_FALLBACK_MAP } from '../constants/textureFallbackMap'
 import { TextureCreationError } from '@/errors/EngineError/TextureError/TextureCreationError'
-import { Vec3 } from '@/math/types/math'
+import type { Vec3 } from '@/math/types/math'
 
 /**
  * 从 GLTFMeshData 中提取所有贴图，创建对应的 Texture。

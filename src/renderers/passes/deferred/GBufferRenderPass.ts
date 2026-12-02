@@ -1,7 +1,7 @@
 import { BaseRenderer } from '@/renderers/BaseRenderer'
 import { PerspectiveCamera } from 'three'
-import { RenderPass } from '../types/RenderPass'
-import { FrameContext } from '@/renderers/types/FrameContext'
+import type { RenderPass } from '../types/RenderPass'
+import type { FrameContext } from '@/renderers/types/FrameContext'
 import { GBufferFBO } from '@/framebuffers/GBufferFBO'
 import { RenderTargetScope } from '@/renderers/types/RenderTargetScope'
 

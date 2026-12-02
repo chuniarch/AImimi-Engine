@@ -8,7 +8,7 @@ import { ShaderPaths } from '@/shaders/_config/shaderPaths'
 import { Shader } from '@/shaders/Shader'
 import { mat4 } from 'gl-matrix'
 import { DataTexture } from 'three'
-import { HDRSourceData } from './types/convertHDRToCubeMap'
+import type { HDRSourceData } from './types/convertHDRToCubeMap'
 import { ResourceLoadError } from '@/errors/EngineError/ResourceError/ResourceLoadError'
 
 // ==================== 模块级私有辅助函数 ====================

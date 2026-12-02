@@ -1,8 +1,8 @@
 import { Spectrum } from '../spectrums/Spectrum'
-import { SpectrumEvaluationContext } from '../spectrums/types/SpectrumEvaluationContext'
+import type { SpectrumEvaluationContext } from '../spectrums/types/SpectrumEvaluationContext'
 import { ComplexBuffer } from './ComplexBuffer'
-import { FFTGridConfig } from './types/FFTGridConfig'
-import { InitialSpectrumConfig } from './types/InitialSpectrumConfig'
+import type { FFTGridConfig } from './types/FFTGridConfig'
+import type { InitialSpectrumConfig } from './types/InitialSpectrumConfig'
 
 /**
  * 初始频谱 h₀(k) 和 h₀*(-k) 生成器

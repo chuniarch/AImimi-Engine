@@ -1,5 +1,5 @@
 import { MeshError } from './BaseError'
-import { MeshValidationErrorType } from './types/MeshValidationError'
+import type { MeshValidationErrorType } from './types/MeshValidationError'
 
 // ============================================================
 // MeshValidationError - Mesh 验证错误

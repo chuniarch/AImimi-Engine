@@ -6,7 +6,7 @@ import { ShaderPaths } from '@/shaders/_config/shaderPaths'
 import { mat4 } from 'gl-matrix'
 import { getCaptureViewMatrices } from '../shared/getCaptureViewMatrices'
 import { drawCube } from '../shared/drawCube'
-import { PrefilterEnvironmentOptions } from './types/prefilterEnvironment'
+import type { PrefilterEnvironmentOptions } from './types/prefilterEnvironment'
 import { captureGLState, restoreGLState, setCleanBakeState } from '@/utils/gl/withCleanGLState'
 
 /**

@@ -1,7 +1,7 @@
 import { TextureCreationError } from '@/errors/EngineError/TextureError/TextureCreationError'
 import { DataTexture } from 'three'
 import { convertHDRToCubeMap } from './converters/convertHDRToCubeMap'
-import { TextureImageSource } from './types/texture'
+import type { TextureImageSource } from './types/texture'
 
 export class CubeMapTexture {
   private static cache: Map<string, CubeMapTexture> = new Map()

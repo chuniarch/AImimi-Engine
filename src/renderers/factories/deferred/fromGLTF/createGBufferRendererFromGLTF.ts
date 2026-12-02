@@ -1,12 +1,12 @@
 import { GBufferMaterial } from '@/materials/deferred/GBufferMaterial-refactor'
 import { Mesh } from '@/objects/Mesh'
-import { AttributeData } from '@/objects/types/Mesh'
+import type { AttributeData } from '@/objects/types/Mesh'
 import { MeshRenderer } from '@/renderers/MeshRenderer'
 import { ShaderPaths } from '@/shaders/_config/shaderPaths'
 import { Shader } from '@/shaders/Shader'
 import { Texture } from '@/textures/Texture'
-import { GBufferRendererFromGLTFConfig } from './types/GBufferRendererFromGLTFConfig'
-import { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
+import type { GBufferRendererFromGLTFConfig } from './types/GBufferRendererFromGLTFConfig'
+import type { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
 
 /**
  * GLTFMeshData → GBuffer MeshRenderer

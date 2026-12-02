@@ -1,9 +1,9 @@
-import { Vec3 } from '@/math/types/math'
+import type { Vec3 } from '@/math/types/math'
 import { Transform } from '@/objects/utils/Transform'
 import { Mesh as THREEMesh, MeshPhongMaterial } from 'three'
 import { LoadingManager } from 'three'
 import { MTLLoader, OBJLoader } from 'three/examples/jsm/Addons.js'
-import { OBJMeshData } from './types/OBJMeshData'
+import type { OBJMeshData } from './types/OBJMeshData'
 import { getTextureImageSource } from './utils/getTextureImageSource'
 
 /** 只负责加载和解析 OBJ + MTL，返回纯数据 */

@@ -111,7 +111,7 @@ fogFactor = min(fogFactor, uFogMaxStrength); // 如 0.8，永远留 20% 本色
 
 |---|---|
 
-| `src/materials/water/types/WaterMaterialConfig.d.ts` | 加 `fogStart?: number` / `fogMaxStrength?: number` |
+| `src/materials/water/types/WaterMaterialConfig.ts` | 加 `fogStart?: number` / `fogMaxStrength?: number` |
 
 | `src/materials/water/_config/defaults.ts` | 加默认值（如 `fogStart: 50`、`fogMaxStrength: 0.85`）|
 

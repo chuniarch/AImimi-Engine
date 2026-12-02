@@ -1,5 +1,5 @@
 import { Mesh } from './Mesh'
-import { AttributeData } from './types/Mesh'
+import type { AttributeData } from './types/Mesh'
 import { Transform } from './utils/Transform'
 
 export class AxesMesh extends Mesh {

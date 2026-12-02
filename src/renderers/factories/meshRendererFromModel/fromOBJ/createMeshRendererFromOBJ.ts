@@ -1,13 +1,13 @@
 import { logger } from '@/logging/Logger'
-import { OBJMeshData } from '@/loaders/types/OBJMeshData'
-import { MeshRendererFromOBJConfig } from '../types/MeshRendererFromOBJConfig'
+import type { OBJMeshData } from '@/loaders/types/OBJMeshData'
+import type { MeshRendererFromOBJConfig } from '../types/MeshRendererFromOBJConfig'
 import { Mesh } from '@/objects/Mesh'
 import { Texture } from '@/textures/Texture'
 import { Uniforms, UniformType } from '@/materials/types/Material'
 import { Material } from '@/materials/Material'
 import { Shader } from '@/shaders/Shader'
 import { MeshRenderer } from '../../../MeshRenderer'
-import { AttributeData } from '@/objects/types/Mesh'
+import type { AttributeData } from '@/objects/types/Mesh'
 import { createTexturesFromOBJ } from './createTexturesFromOBJ'
 
 export async function createMeshRendererFromOBJ(

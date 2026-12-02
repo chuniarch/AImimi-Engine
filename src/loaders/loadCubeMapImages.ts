@@ -1,5 +1,5 @@
 import urlJoin from 'url-join'
-import { CubeMapImagesConfig } from './types/loadCubeMapImages'
+import type { CubeMapImagesConfig } from './types/loadCubeMapImages'
 import { TextureLoadError } from '@/errors/EngineError/TextureError/TextureLoadError'
 
 /** 加载 6 张图片，不创建任何 GPU 资源 */

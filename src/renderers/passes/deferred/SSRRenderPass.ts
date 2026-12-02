@@ -1,12 +1,12 @@
-import { FrameContext } from '@/renderers/types/FrameContext'
+import type { FrameContext } from '@/renderers/types/FrameContext'
 import { PerspectiveCamera } from 'three'
-import { RenderPass } from '../types/RenderPass'
+import type { RenderPass } from '../types/RenderPass'
 import { GBufferFBO } from '@/framebuffers/GBufferFBO'
 import { DepthMipmapFBO } from '@/framebuffers/DepthMipmapFBO'
 import { Shader } from '@/shaders/Shader'
 import { FullScreenQuad } from '@/objects/FullScreenQuad'
 import { ShaderPaths } from '@/shaders/_config/shaderPaths'
-import { Vec3 } from '@/math/types/math'
+import type { Vec3 } from '@/math/types/math'
 
 /**
  * SSR 最终着色 Pass

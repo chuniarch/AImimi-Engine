@@ -1,6 +1,6 @@
 import { GUI } from 'dat.gui'
-import { LightGUIConfig } from './types/setup'
-import { ILight } from '@/lights/types/light'
+import type { LightGUIConfig } from './types/setup'
+import type { ILight } from '@/lights/types/light'
 import { DirectionalLight } from '@/lights/directionalLight/DirectionalLight-refactor'
 
 export function setupLightGUI(

@@ -1,4 +1,4 @@
-import { ShadowConfig, ShadowRenderDefaults } from '../types/shadow'
+import type { ShadowConfig, ShadowRenderDefaults } from '../types/shadow'
 
 /**
  *  默认的 {@link ShadowConfig } 配置

@@ -1,5 +1,5 @@
 import { getCapabilities } from '@/_config/glCapabilities'
-import { Performance } from './types/Performance'
+import type { Performance } from './types/Performance'
 
 // 性能监控工具
 export class PerformanceMonitor {

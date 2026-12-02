@@ -1,5 +1,5 @@
 import type { Complex } from '@/math/Complex'
-import { ComplexSquareMatrixMetrics } from './types/complexMatrix'
+import type { ComplexSquareMatrixMetrics } from './types/complexMatrix'
 
 /**
  * 验证非空复数方阵，并在一次遍历中累计所有元素的模长平方和。

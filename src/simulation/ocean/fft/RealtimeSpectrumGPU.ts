@@ -4,7 +4,7 @@ import { InitialSpectrum } from './InitialSpectrum'
 import { FullScreenQuad } from '@/objects/FullScreenQuad'
 import { ComplexBuffer } from './ComplexBuffer'
 import { TextureCreationError } from '@/errors/EngineError/TextureError/TextureCreationError'
-import { FFTSpectrumEvolutionConfig } from './types/FFTSpectrumEvolutionConfig'
+import type { FFTSpectrumEvolutionConfig } from './types/FFTSpectrumEvolutionConfig'
 
 /**
  * GPU 实时频谱演化器

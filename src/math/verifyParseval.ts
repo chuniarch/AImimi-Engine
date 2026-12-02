@@ -1,6 +1,6 @@
 import type { Complex } from '@/math/Complex'
 import { measureComplexSquareMatrix } from '@/math/complexMatrix'
-import { ParsevalVerificationResult } from './types/verifyParseval'
+import type { ParsevalVerificationResult } from './types/verifyParseval'
 
 const RELATIVE_ERROR_TOLERANCE = 1e-12
 

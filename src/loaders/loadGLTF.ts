@@ -1,8 +1,8 @@
-import { Vec3 } from '@/math/types/math'
+import type { Vec3 } from '@/math/types/math'
 import { Transform } from '@/objects/utils/Transform'
 import { Mesh as THREEMesh, MeshStandardMaterial } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/Addons.js'
-import { GLTFMeshData } from './types/GLTFMeshData'
+import type { GLTFMeshData } from './types/GLTFMeshData'
 import { getTextureImageSource } from './utils/getTextureImageSource'
 
 /** 只负责加载和解析，返回纯数据 */

@@ -1,4 +1,4 @@
-import { Vec3 } from '@/math/types/math'
+import type { Vec3 } from '@/math/types/math'
 
 export class Transform {
   private _translation: Vec3

@@ -4,7 +4,7 @@ import { WaterSurface } from '@/objects/WaterSurface'
 import { BaseRenderer } from '@/renderers/BaseRenderer'
 import { LineRenderer } from '@/renderers/LineRenderer'
 import { MeshRenderer } from '@/renderers/MeshRenderer'
-import { FFTOceanConfig } from '@/scenes/water/fftOcean/types/FFTOceanConfig-MultiLayers'
+import type { FFTOceanConfig } from '@/scenes/water/fftOcean/types/FFTOceanConfig-MultiLayers'
 import { ShaderPaths } from '@/shaders/_config/shaderPaths'
 import { Shader } from '@/shaders/Shader'
 

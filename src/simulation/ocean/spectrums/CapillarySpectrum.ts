@@ -1,5 +1,5 @@
 import type { Spectrum } from './Spectrum'
-import { ResolvedCapillarySpectrumConfig } from './types/CapillarySpectrumConfig'
+import type { ResolvedCapillarySpectrumConfig } from './types/CapillarySpectrumConfig'
 import type { SpectrumEvaluationContext } from './types/SpectrumEvaluationContext'
 
 /**

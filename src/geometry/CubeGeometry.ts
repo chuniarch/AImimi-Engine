@@ -1,4 +1,4 @@
-import { GeometryData } from './types/GeometryData'
+import type { GeometryData } from './types/GeometryData'
 
 export class CubeGeometry {
   static create(): GeometryData {

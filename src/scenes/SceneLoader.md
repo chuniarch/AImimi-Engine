@@ -81,5 +81,5 @@ registerScene('hw1', loadHW1Scene)
 ## 相关文件
 
 - `src/scenes/SceneLoader.ts` — 草案代码（已全部注释）
-- `src/scenes/types/SceneContext.d.ts` — 场景上下文类型
+- `src/scenes/types/SceneContext.ts` — 场景上下文类型
 - `src/ui/SceneSwitcher.example.ts` — 配套的场景切换 UI 示例（依赖注册表查询能力）

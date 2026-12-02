@@ -1,4 +1,4 @@
-import { AttributeData } from '@/objects/types/Mesh'
+import type { AttributeData } from '@/objects/types/Mesh'
 import { Mesh } from './Mesh'
 import { Transform } from './utils/Transform'
 

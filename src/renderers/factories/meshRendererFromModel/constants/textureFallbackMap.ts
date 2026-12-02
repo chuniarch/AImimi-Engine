@@ -1,4 +1,4 @@
-import { Vec3 } from '@/math/types/math'
+import type { Vec3 } from '@/math/types/math'
 
 /**
  * 贴图字段 → 对应的颜色字段名 + 静态 fallback。

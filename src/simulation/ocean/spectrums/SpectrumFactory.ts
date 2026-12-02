@@ -5,13 +5,12 @@ import type {
   PhillipsSpectrumConfig,
   ResolvedPhillipsSpectrumConfig
 } from './types/PhillipsSpectrumConfig'
-// import { SpectrumFactory } from './types/SpectrumFactory'
 // import { SpectrumEvaluationContext } from './types/SpectrumEvaluationContext'
-import { SpectrumModelConfig } from './types/SpectrumModelConfig'
+import type { SpectrumModelConfig } from './types/SpectrumModelConfig'
 import { Spectrum } from './Spectrum'
 import { assertNever } from '@/errors/helper/helpers'
 import { CapillarySpectrum } from './CapillarySpectrum'
-import {
+import type {
   CapillarySpectrumConfig,
   ResolvedCapillarySpectrumConfig
 } from './types/CapillarySpectrumConfig'

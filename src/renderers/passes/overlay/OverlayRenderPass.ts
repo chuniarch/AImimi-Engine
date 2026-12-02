@@ -1,8 +1,8 @@
-import { FrameContext } from '@/renderers/types/FrameContext'
+import type { FrameContext } from '@/renderers/types/FrameContext'
 import { PerspectiveCamera } from 'three'
-import { RenderPass } from '../types/RenderPass'
+import type { RenderPass } from '../types/RenderPass'
 import { MeshRenderer } from '@/renderers/MeshRenderer'
-import { HUDEntry } from '../types/OverlayPass'
+import type { HUDEntry } from '../types/OverlayPass'
 import type { RenderTargetScope } from '@/renderers/types/RenderTargetScope'
 
 export class OverlayRenderPass implements RenderPass {

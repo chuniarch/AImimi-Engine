@@ -1,6 +1,6 @@
 import { logger } from '@/logging/Logger'
 import { MeshRenderer } from '@/renderers/MeshRenderer'
-import { CubemapBackgroundConfig } from './types/CubemapBackgroundConfig'
+import type { CubemapBackgroundConfig } from './types/CubemapBackgroundConfig'
 import { CubeMapTexture } from '@/textures/CubeMapTexture'
 import { loadHDR } from '@/loaders/loadHDR'
 import { loadCubeMapImages } from '@/loaders/loadCubeMapImages'
@@ -9,7 +9,7 @@ import { SkyboxMaterial } from '@/materials/environment/SkyboxMaterial'
 import { Shader } from '@/shaders/Shader'
 import { ShaderPaths } from '@/shaders/_config/shaderPaths'
 import { CubemapMesh } from '@/objects/CubemapMesh'
-import { SkyboxMaterialConfig } from '@/materials/environment/types/SkyboxMaterial'
+import type { SkyboxMaterialConfig } from '@/materials/environment/types/SkyboxMaterial'
 
 /**
  * 创建 cubemap 环境背景

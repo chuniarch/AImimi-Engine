@@ -4,7 +4,7 @@ import { DataTexture } from 'three'
 import * as THREE from 'three'
 import { EngineRunningError } from '@/errors/EngineError/EngineRunningError'
 import { ResourceLoadError } from '@/errors/EngineError/ResourceError/ResourceLoadError'
-import { HDRConfig } from './types/loadHDR'
+import type { HDRConfig } from './types/loadHDR'
 
 // Deprecated
 // export type HDRFileType = 'HDR' | 'EXR'

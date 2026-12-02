@@ -1,10 +1,10 @@
 import { ShaderPaths } from '@/shaders/_config/shaderPaths'
-import { BallSceneConfig } from '../types/BallSceneConfig'
+import type { BallSceneConfig } from '../types/BallSceneConfig'
 import { Transform } from '@/objects/utils/Transform'
-import { CubeMapImagesConfig } from '@/loaders/types/loadCubeMapImages'
+import type { CubeMapImagesConfig } from '@/loaders/types/loadCubeMapImages'
 import { ModelPaths } from '@/models/_config/modelPaths'
 import { hw4Light } from '@/lights/directionalLight/_presets/hw4Lights'
-import { Vec3 } from '@/math/types/math'
+import type { Vec3 } from '@/math/types/math'
 import { TexturePaths } from '@/textures/_config/texturePaths'
 
 // ============================================================

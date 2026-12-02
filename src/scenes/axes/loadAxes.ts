@@ -1,6 +1,6 @@
 import { createAxesRenderer } from '@/renderers/factories/axes/createAxesRenderer'
 import { Transform } from '@/objects/utils/Transform'
-import { SceneContext } from '../types/SceneContext'
+import type { SceneContext } from '../types/SceneContext'
 import { AXES_CONFIG } from './_config/axesCongfig'
 
 export async function loadAxes(ctx: SceneContext) {

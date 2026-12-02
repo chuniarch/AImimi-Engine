@@ -1,5 +1,5 @@
 import { InvalidRenderViewError } from '@/rendering/core/errors/InvalidRenderViewError'
-import { Mat4Tuple } from '../core/math/tuples'
+import type { Mat4Tuple } from '../core/math/tuples'
 
 /**
  * 验证、复制并冻结 16 个列主序分量，不泄露可变 TypedArray。

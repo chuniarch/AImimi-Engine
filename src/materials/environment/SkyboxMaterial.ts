@@ -1,6 +1,6 @@
 import { Material } from '@/materials/Material'
 import { UniformType } from '@/materials/types/Material'
-import { SkyboxMaterialConfig } from './types/SkyboxMaterial'
+import type { SkyboxMaterialConfig } from './types/SkyboxMaterial'
 
 export class SkyboxMaterial extends Material {
   constructor(label: string, config: SkyboxMaterialConfig) {
