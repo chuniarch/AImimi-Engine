@@ -44,6 +44,38 @@ describe('InitialSpectrum deterministic inputs', () => {
     }
   })
 
+  it('8 降到 4 保留正负波数的复系数与共轭，只截去超出通带的模式', () => {
+    const random = vi.fn(createUnitGaussianSource())
+    const result = new InitialSpectrum(
+      { ...grid, fftResolution: 8 },
+      {},
+      context,
+      {
+        calculateH0Magnitude: (kx, kz) => 100 + kx + 8 * kz
+      },
+      random
+    )
+    const before = [result.getH0(), result.getH0Conj()]
+    const calls = random.mock.calls.length
+    result.truncateToResolution(4)
+    result.truncateToResolution(4)
+    expect(random).toHaveBeenCalledTimes(calls)
+    for (const [index, after] of [result.getH0(), result.getH0Conj()].entries()) {
+      const source = before[index]!
+      expect(after.N).toBe(4)
+      for (let z = 0; z < 4; z++) {
+        for (let x = 0; x < 4; x++) {
+          const sourceZ = z === 3 ? 7 : z
+          const sourceX = x === 3 ? 7 : x
+          const nyquist = z === 2 || x === 2
+          expect(after.getReal(z, x)).toBe(nyquist ? 0 : source.getReal(sourceZ, sourceX))
+          expect(after.getImag(z, x)).toBe(nyquist ? 0 : source.getImag(sourceZ, sourceX))
+        }
+      }
+    }
+    expect(() => result.truncateToResolution(8)).toThrow(RangeError)
+  })
+
   it('省略回调时仍使用 Math.random，旧调用方无需改动', () => {
     const random = vi.spyOn(Math, 'random').mockImplementation(createUnitGaussianSource())
     const result = new InitialSpectrum(grid, {}, context, constantSpectrum)

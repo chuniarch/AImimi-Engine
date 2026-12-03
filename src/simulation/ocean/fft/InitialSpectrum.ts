@@ -11,9 +11,8 @@ import type { InitialSpectrumConfig } from './types/InitialSpectrumConfig'
  *
  */
 export class InitialSpectrum {
-  private readonly h0: ComplexBuffer
-  private readonly h0Conj: ComplexBuffer
-  private readonly N: number
+  private h0: ComplexBuffer
+  private h0Conj: ComplexBuffer
   private readonly L: number
   private readonly random: () => number = Math.random
 
@@ -30,11 +29,10 @@ export class InitialSpectrum {
     this.random = random
     // this.N = params.fftResolution
     // this.L = params.size
-    this.N = grid.fftResolution
     this.L = grid.size
 
-    this.h0 = new ComplexBuffer(this.N)
-    this.h0Conj = new ComplexBuffer(this.N)
+    this.h0 = new ComplexBuffer(grid.fftResolution)
+    this.h0Conj = new ComplexBuffer(grid.fftResolution)
 
     // this.generate(params, spectrum)
     this.generate(config, context, spectrum)
@@ -79,7 +77,7 @@ export class InitialSpectrum {
     context: SpectrumEvaluationContext,
     spectrum: Spectrum
   ): void {
-    const N = this.N
+    const N = this.h0.N
     const half = N / 2
     const globalScale = config.amplitude ?? 1.0
 
@@ -106,7 +104,7 @@ export class InitialSpectrum {
   }
 
   private buildConjugate(): void {
-    const N = this.N
+    const N = this.h0.N
     for (let n = 0; n < N; n++) {
       for (let m = 0; m < N; m++) {
         if (n === 0 && m === 0) continue
@@ -131,7 +129,8 @@ export class InitialSpectrum {
    * @returns 波频率索引
    */
   private waveNumber(index: number): number {
-    const n = index < this.N / 2 ? index : index - this.N
+    const N = this.h0.N
+    const n = index < N / 2 ? index : index - N
     return (2 * Math.PI * n) / this.L
   }
 
@@ -152,6 +151,39 @@ export class InitialSpectrum {
     const u1 = this.positiveUniform()
     const u2 = this.positiveUniform()
     return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2)
+  }
+
+  /** 在上传前降低网格分辨率。保留相同物理波数的复系数，既有浪头的相位和振幅得以延续。 */
+  truncateToResolution(resolution: number): void {
+    const spectrum = this.atResolution(resolution)
+    this.h0 = spectrum.getH0()
+    this.h0Conj = spectrum.getH0Conj()
+  }
+
+  /** 降档只取可表示的波数；保留原谱，升回原档时可取回全部复系数。 */
+  atResolution(resolution: number): Pick<InitialSpectrum, 'getH0' | 'getH0Conj'> {
+    const sourceSize = this.h0.N
+    if (resolution === sourceSize) return this
+    if (resolution < 2 || resolution > sourceSize || !Number.isInteger(Math.log2(resolution))) {
+      throw new RangeError('Ocean spectrum truncation requires a smaller power of two, at least 2')
+    }
+    const h0 = new ComplexBuffer(resolution)
+    const conjugate = new ComplexBuffer(resolution)
+    const half = resolution / 2
+    // 正负 Nyquist 在小网格上会落入同一格。略去这两条边界，避免合并不同方向的行波。
+    for (let z = 1 - half; z < half; z++) {
+      const sourceRow = ((z + sourceSize) % sourceSize) * sourceSize
+      const row = ((z + resolution) % resolution) * resolution
+      for (let x = 1 - half; x < half; x++) {
+        const from = sourceRow + ((x + sourceSize) % sourceSize)
+        const to = row + ((x + resolution) % resolution)
+        h0.real[to] = this.h0.real[from]!
+        h0.imag[to] = this.h0.imag[from]!
+        conjugate.real[to] = this.h0Conj.real[from]!
+        conjugate.imag[to] = this.h0Conj.imag[from]!
+      }
+    }
+    return { getH0: () => h0, getH0Conj: () => conjugate }
   }
 
   getH0(): ComplexBuffer {
