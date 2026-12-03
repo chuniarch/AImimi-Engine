@@ -1,6 +1,7 @@
 import type { Vec3Tuple } from '@/rendering/core/math/tuples'
 import type { Camera } from '@/rendering/scene/cameras/Camera'
 import { PerspectiveCamera } from '@/rendering/scene/cameras/PerspectiveCamera'
+import { createPerspectivePan } from './createPerspectivePan'
 
 /**
  * 单指/鼠标左键轨道旋转、鼠标右键屏幕平移与滚轮缩放的配置。
@@ -98,8 +99,7 @@ export function mountOrbitCameraInput(
    * WeakMap 不以强引用阻止已退出相机被回收，也不拥有 Scene/Camera 的生命周期。
    */
   const targets = new WeakMap<Camera, Vec3Tuple>()
-  /** 复用局部矩阵的复制缓冲，仅用于读取屏幕右/上轴，不是 view matrix 缓存。 */
-  const panLocalMatrix = new Float32Array(16)
+  const panPosition = createPerspectivePan(canvas, panSpeed)
 
   /**
    * 先清空手势，再交还 pointer capture，避免 lostpointercapture 同步重入。
@@ -190,40 +190,15 @@ export function mountOrbitCameraInput(
       position[1] - target[1],
       position[2] - target[2]
     )
-    const unitsPerPixel =
-      (2 * distance * Math.tan(camera.fovY / 2) * panSpeed) / Math.max(1, canvas.clientHeight)
-    if (!Number.isFinite(unitsPerPixel) || unitsPerPixel === 0) return
-
-    camera.transform.copyLocalMatrixTo(panLocalMatrix)
-    const rightLength = Math.hypot(panLocalMatrix[0]!, panLocalMatrix[1]!, panLocalMatrix[2]!)
-    const upLength = Math.hypot(panLocalMatrix[4]!, panLocalMatrix[5]!, panLocalMatrix[6]!)
-    if (
-      !Number.isFinite(rightLength) ||
-      !Number.isFinite(upLength) ||
-      rightLength === 0 ||
-      upLength === 0
-    )
-      return
-
-    const horizontal = (-dx * unitsPerPixel) / rightLength
-    const vertical = (dy * unitsPerPixel) / upLength
-    // 先得到实际将写入 Transform 的 Float32 位置，所有分量都有效后才提交。
-    const nextPosition: Vec3Tuple = [
-      Math.fround(position[0] + horizontal * panLocalMatrix[0]! + vertical * panLocalMatrix[4]!),
-      Math.fround(position[1] + horizontal * panLocalMatrix[1]! + vertical * panLocalMatrix[5]!),
-      Math.fround(position[2] + horizontal * panLocalMatrix[2]! + vertical * panLocalMatrix[6]!)
-    ]
+    const nextPosition = panPosition(camera, dx, dy, distance)
+    if (!nextPosition) return
     // target 跟随量化后的真实位移；微小拖动被 Float32 舍入掉时，target 也不能单独移动。
     const nextTarget: Vec3Tuple = [
       target[0] + (nextPosition[0] - position[0]),
       target[1] + (nextPosition[1] - position[1]),
       target[2] + (nextPosition[2] - position[2])
     ]
-    if (
-      !nextPosition.every(Number.isFinite) ||
-      !nextTarget.every((value) => Number.isFinite(Math.fround(value)))
-    )
-      return
+    if (!nextTarget.every((value) => Number.isFinite(Math.fround(value)))) return
 
     camera.transform.setPosition(nextPosition)
     targets.set(camera, nextTarget)
