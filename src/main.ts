@@ -4,13 +4,17 @@ import '@/styles/tweakpane-theme.css'
 import '@/styles/datgui-theme.css'
 import { logger } from '@/logging/Logger'
 import { Engine } from './engine'
+import { mountOceanLoadingScreen } from './ui/mountOceanLoadingScreen'
+import { mountRootSceneToggle, readRootScene } from './ui/mountRootSceneToggle'
 import { WebGLNotSupportedError } from './errors/EngineError/WebGLError/WebGLNotSupportedError'
 import { WebGLExtensionError } from './errors/EngineError/WebGLError/WebGLExtensionError'
 import { ResourceLoadError } from './errors/EngineError/ResourceError/ResourceLoadError'
 import { EngineError } from './errors/EngineError/BaseError'
 import { EngineInitializationError } from './errors/EngineError/EngineInitializationError'
 
-import { loadFFTOceanScene as loadFFTOceanSceneV4 } from './scenes/water/fftOcean/loadFFTOceanScene-multi-layers-v4'
+import { loadNavySeaScene } from './scenes/water/fftOcean/navySea/loadScene'
+import { loadOpenSeaScene } from './scenes/water/fftOcean/openSea/loadScene'
+import { loadSwellSeaScene } from './scenes/water/fftOcean/swellSea/loadScene'
 import { loadGames202Scenes } from './scenes/games202/loadGames202Scene'
 
 let titleEle = document.querySelector('head title')
@@ -29,35 +33,51 @@ if (!canvas) {
   throw new EngineInitializationError('Cannot find canvas element with id #glcanvas')
 }
 
-// ==================== method 1st ====================
-// async function bootstrap(canvas:HTMLCanvasElement) {
-// const engine = Engine.create(canvas)
-//   await engine.init()
-//   await engine.loadScene(loadFFTOceanScene)
-//   engine.start() // 同步方法，不用 await
-// }
-// bootstrap(canvas).catch((error) => console.error('引擎启动失败:', error))
+const query = new URLSearchParams(window.location.search)
+const scene = readRootScene(query)
+const loading = scene === 'games202' ? undefined : mountOceanLoadingScreen()
+if (loading) import.meta.hot?.dispose(loading.dispose)
+const unmountRootSceneToggle = mountRootSceneToggle(scene)
+import.meta.hot?.dispose(unmountRootSceneToggle)
 
-// ==================== method 2nd ====================
-const engine = Engine.create(canvas)
-engine
-  .init()
-  .then(async () => {
-    // ----- Games202 Homework 场景切换 -----
-    return engine.loadScene(loadGames202Scenes)
-    // ----- 加载 wave -----
-    // simple waves
-    // loadWater
-    // return engine.loadScene(loadWater)
-    // fft ocean
-    // return engine.loadScene(loadFFTOceanSceneV4)
+async function startScene(canvas: HTMLCanvasElement) {
+  const engine = Engine.create(canvas, {
+    pixelRatio:
+      scene === 'games202'
+        ? undefined
+        : (width) =>
+            Math.min(
+              window.devicePixelRatio || 1,
+              1.5,
+              1600 / Math.max(1, width),
+              scene === 'ocean-swell' || scene === 'ocean-navy'
+                ? Math.sqrt(1550000 / Math.max(1, width * window.innerHeight))
+                : Infinity
+            ),
+    debugDrawErrors: query.get('debugDrawErrors') === '1'
   })
-  .then(() => {
-    engine.start()
-  })
-  .catch((error) => {
-    console.error('引擎启动失败:', error)
-  })
+  if (loading) {
+    const unsubscribe = engine.onLoopFailure(loading.fail)
+    import.meta.hot?.dispose(unsubscribe)
+  }
+  await engine.init()
+  if (scene === 'games202') {
+    await engine.loadScene(loadGames202Scenes)
+  } else {
+    const oceanLoaders = {
+      ocean: loadOpenSeaScene,
+      'ocean-swell': loadSwellSeaScene,
+      'ocean-navy': loadNavySeaScene
+    }
+    await engine.loadScene((context) => oceanLoaders[scene](context, loading?.update))
+  }
+  engine.start()
+}
+
+void startScene(canvas).catch((error: unknown) => {
+  loading?.fail()
+  console.error('引擎启动失败:', error)
+})
 
 // ==================== method 3rd ====================
 // void (async () => {

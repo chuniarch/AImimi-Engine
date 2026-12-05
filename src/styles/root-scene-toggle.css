@@ -1,0 +1,35 @@
+.root-scene-links {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.root-scene-toggle {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  text-decoration: none;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 8px;
+  background: rgba(15, 23, 32, 0.92);
+  color: #fff;
+  font:
+    600 14px/1.4 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.root-scene-toggle:hover {
+  background: #263d50;
+}
+
+.root-scene-toggle:focus-visible {
+  outline: 3px solid #7dd3fc;
+  outline-offset: 3px;
+}

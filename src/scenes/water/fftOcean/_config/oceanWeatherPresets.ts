@@ -1,3 +1,6 @@
+import { openSeaAppearance } from '../openSea/appearance'
+import { navySeaSunDirection } from '../navySea/sky'
+import { swellSeaSunDirection } from '../swellSea/sky'
 import { TexturePaths } from '@/textures/_config/texturePaths'
 import type { EnvironmentSourceConfig } from '@/rendering/environment/loadEnvironmentSource'
 
@@ -5,7 +8,7 @@ import type { EnvironmentSourceConfig } from '@/rendering/environment/loadEnviro
 export type OceanRadiance = readonly [number, number, number]
 
 export interface OceanSkyConfig {
-  readonly cloudProjection?: 'marine'
+  readonly cloudProjection?: 'marine' | 'open-sea' | 'waterline' | 'swell-sea' | 'navy-sea'
   readonly horizon: OceanRadiance
   readonly zenith: OceanRadiance
   readonly ground: OceanRadiance
@@ -53,6 +56,26 @@ const openWaterWeather = {
 
 export const OCEAN_WEATHER_PRESETS = {
   'open-water': openWaterWeather,
+  'navy-sea': {
+    ...openWaterWeather,
+    sky: { ...openWaterWeather.sky, cloudProjection: 'navy-sea' },
+    sunDirection: navySeaSunDirection
+  },
+  'swell-sea': {
+    ...openWaterWeather,
+    sky: { ...openWaterWeather.sky, cloudProjection: 'swell-sea' },
+    sunDirection: swellSeaSunDirection
+  },
+  'reference-waterline': {
+    ...openWaterWeather,
+    sky: { ...openWaterWeather.sky, cloudProjection: 'waterline' },
+    sunDirection: [-0.95, 0.29, -0.22]
+  },
+  'open-sea': {
+    ...openWaterWeather,
+    sky: { ...openWaterWeather.sky, cloudProjection: 'open-sea' },
+    sunDirection: openSeaAppearance.sunDirection
+  },
   'kloofendal-overcast': {
     source: {
       basePath: TexturePaths.KLOOFENDAL_OVERCAST_PURESKY_2K_HDR,

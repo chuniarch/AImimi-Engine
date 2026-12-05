@@ -1,3 +1,7 @@
+import { sampleNavySeaSky } from './navySea/sky'
+import { sampleSwellSeaSky } from './swellSea/sky'
+import { sampleWaterlineSky } from './referenceWaterline/sky'
+import { openSeaSky } from './openSea/sky'
 import { sampleMarineSky } from './appearance/marineSky'
 import type { CubeFaces } from '@/rendering/resources/CubeTexture'
 import type { TexturePixelSource2D } from '@/rendering/resources/texturePixelSnapshot'
@@ -52,6 +56,10 @@ export function sampleOceanDaylightRadiance(
   if (!Number.isFinite(length) || length === 0)
     throw new RangeError('Sky direction must be finite and nonzero')
   const [x, y, z] = direction.map((value) => value / length) as [number, number, number]
+  if (config.cloudProjection === 'navy-sea') return sampleNavySeaSky(x, y, z)
+  if (config.cloudProjection === 'swell-sea') return sampleSwellSeaSky(x, y, z)
+  if (config.cloudProjection === 'waterline') return sampleWaterlineSky(x, y, z)
+  if (config.cloudProjection === 'open-sea') return openSeaSky([x, y, z])
   if (config.cloudProjection === 'marine') return sampleMarineSky(x, y, z, config)
   const elevation = Math.pow(Math.max(y, 0), 0.45)
   const { horizon, zenith, ground, cloudShadow, cloudLit } = config
