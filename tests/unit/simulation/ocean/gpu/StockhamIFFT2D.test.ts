@@ -22,7 +22,7 @@ class Recorder extends RecordingBackend {
       return result
     })
   }
-  trace: unknown[][] = []
+  public trace: unknown[][] = []
   override draw(s: DrawSubmission): void {
     this.trace.push(
       ['uDirection', 'uSubtransformSize', 'uTransformSize'].map(
@@ -400,10 +400,10 @@ function captureFailure(action: () => void): { thrown: boolean; cause: unknown }
   }
 }
 class FaultBackend extends Recorder {
-  epochValue: object | null = {}
-  enter: (index: number) => void = () => {}
-  leave: (index: number) => void = () => {}
-  duringDraw: (index: number) => void = () => {}
+  public epochValue: object | null = {}
+  public enter: (index: number) => void = () => {}
+  public leave: (index: number) => void = () => {}
+  public duringDraw: (index: number) => void = () => {}
   override get resourceEpoch(): object | null {
     return this.epochValue
   }

@@ -18,9 +18,9 @@ afterEach(() => {
   for (const owner of owners.splice(0)) owner.dispose()
 })
 class Backend extends RecordingBackend {
-  duringDraw: () => void = () => {}
-  afterScope: () => void = () => {}
-  readonly inputs: unknown[] = []
+  public duringDraw: () => void = () => {}
+  public afterScope: () => void = () => {}
+  public readonly inputs: unknown[] = []
   override draw(s: DrawSubmission): void {
     this.inputs.push(s.item.material.getParameter('uInputTexture')?.value)
     super.draw(s)

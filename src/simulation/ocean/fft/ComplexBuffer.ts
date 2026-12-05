@@ -14,9 +14,9 @@
  *   imag[n * N + m] = 第 (n, m) 个元素的虚部
  */
 export class ComplexBuffer {
-  readonly real: Float32Array
-  readonly imag: Float32Array
-  readonly N: number
+  public readonly real: Float32Array
+  public readonly imag: Float32Array
+  public readonly N: number
 
   constructor(N: number) {
     this.N = N

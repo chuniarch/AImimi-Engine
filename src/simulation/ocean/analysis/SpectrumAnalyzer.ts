@@ -1,7 +1,7 @@
 import { Spectrum } from '../spectrums/Spectrum'
-import { SpectrumReport } from './types/SpectrumAnalyzer'
-import { SpectrumEvaluationContext } from '../spectrums/types/SpectrumEvaluationContext'
-import { FFTGridConfig } from '../fft/types/FFTGridConfig'
+import type { SpectrumReport } from './types/SpectrumAnalyzer'
+import type { SpectrumEvaluationContext } from '../spectrums/types/SpectrumEvaluationContext'
+import type { FFTGridConfig } from '../fft/types/FFTGridConfig'
 
 export class SpectrumAnalyzer {
   private spectrum: Spectrum
@@ -19,7 +19,7 @@ export class SpectrumAnalyzer {
    * directional:
    *   方向能量分布
    */
-  public analyze(
+  analyze(
     // params: OceanParams,
     grid: FFTGridConfig,
     context: SpectrumEvaluationContext,
@@ -130,7 +130,7 @@ export class SpectrumAnalyzer {
   }
 
   // ==================== report print ====================
-  public printReport(
+  printReport(
     report: SpectrumReport,
     // params: OceanParams
     grid: FFTGridConfig
@@ -196,7 +196,7 @@ export class SpectrumAnalyzer {
   }
 
   // ==================== report graph ====================
-  public drawLogLogSpectrum(report: SpectrumReport, canvas: HTMLCanvasElement) {
+  drawLogLogSpectrum(report: SpectrumReport, canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 

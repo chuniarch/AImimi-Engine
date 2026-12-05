@@ -36,8 +36,8 @@ function initial(N = 4, value = 0.125) {
   return result
 }
 class Backend extends RecordingBackend {
-  duringDraw: () => void = () => {}
-  afterScope: () => void = () => {}
+  public duringDraw: () => void = () => {}
+  public afterScope: () => void = () => {}
   override draw(s: DrawSubmission): void {
     super.draw(s)
     this.duringDraw()

@@ -31,8 +31,8 @@ type Slot = 'ping' | 'pong' | 'output'
 /** 单复数信号的同步 GPU IFFT；结果借用至下一次执行或设备代次变化。 */
 export class StockhamIFFT2D extends Resource {
   protected readonly resourceType = 'StockhamIFFT2D'
-  readonly size: number
-  readonly label: string
+  public readonly size: number
+  public readonly label: string
   private readonly stages: ReturnType<typeof planStockhamIFFT2D>
   private readonly textures: Partial<Record<Slot, RenderTexture>> = {}
   private readonly targets: Partial<Record<Slot, RenderTarget>> = {}
