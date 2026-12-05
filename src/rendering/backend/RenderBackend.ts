@@ -1,3 +1,4 @@
+import type { RenderTarget } from '@/rendering/resources/RenderTarget'
 import type { RenderTexture } from '@/rendering/resources/RenderTexture'
 import type { RenderItem } from '@/rendering/frame/RenderItem'
 import type { ViewState } from '@/rendering/frame/ViewState'
@@ -24,6 +25,9 @@ export interface RenderBackend {
 
   /** Opaque storage generation identity; null while unavailable. Not proof of produced pixels. */
   readonly resourceEpoch: object | null
+
+  /** Read the RGBA8 colour attachment into tightly packed bottom-up rows. */
+  readTargetRGBA8?(target: RenderTarget, pixels: Uint8Array): void
 
   /** 显式生成完整 mip 链；调用者负责 base 内容，无活动 SurfaceScope 时才可调用。 */
   generateMipmaps(texture: RenderTexture): void

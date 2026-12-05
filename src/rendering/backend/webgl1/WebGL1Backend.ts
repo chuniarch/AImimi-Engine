@@ -1,3 +1,4 @@
+import type { RenderTarget } from '@/rendering/resources/RenderTarget'
 import { RenderTexture } from '@/rendering/resources/RenderTexture'
 import type { DrawSubmission, RenderBackend } from '@/rendering/backend/RenderBackend'
 import type { RenderSurfaceScopeDescriptor } from '@/rendering/backend/RenderSurface'
@@ -193,6 +194,28 @@ export class WebGL1Backend implements RenderBackend {
 
     generation.state.invalidate()
     this.requireGeneration('finish drawing-buffer resize')
+  }
+
+  readTargetRGBA8(target: RenderTarget, pixels: Uint8Array): void {
+    const { width, height, attachments } = target
+    const storage = attachments.colors[0]?.texture.descriptor.storage
+    if (
+      storage?.format !== 'rgba' ||
+      storage.type !== 'uint8' ||
+      pixels.length !== width * height * 4
+    )
+      throw new RangeError('readTargetRGBA8 requires an RGBA8 target and a matching byte buffer')
+    this.withRenderSurface({ surface: { kind: 'render-target', target } }, () => {
+      const gl = this.requireGeneration('read colour attachment').commands
+      const alignment = gl.getParameter(gl.PACK_ALIGNMENT) as number
+      try {
+        if (alignment !== 1) gl.pixelStorei(gl.PACK_ALIGNMENT, 1)
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+        if (this.debugDrawErrors) assertTextureOperation(gl, 'readPixels', target.label)
+      } finally {
+        if (alignment !== 1 && !gl.isContextLost()) gl.pixelStorei(gl.PACK_ALIGNMENT, alignment)
+      }
+    })
   }
 
   generateMipmaps(texture: RenderTexture): void {
