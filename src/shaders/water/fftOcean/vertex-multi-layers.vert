@@ -10,7 +10,8 @@
  *   每层有独立的物理域大小 L_i (= uLayerSize_i, [m]) 与采样权重 c_i (= uLayerContribute_i)。
  *   FFT 谱描述的是 L_i × L_i 米一小块海面（周期延拓）。
  *   总位移：
- *     D(x, z) = Σ_{i=0..3}  c_i · IFFT_i( worldXZ / L_i )
+ *     D(x, z) = Σ_{i=0..1} c_i · IFFT_i + g · Σ_{i=2..3} c_i · IFFT_i
+ *     g = uShortWaveGeometryStrength；只缩放短波几何，着色另有独立增益。
  *   顶点位移到：
  *     P(x, z) = ( x + D.x ,  D.y ,  z + D.z )
  *   注：水平 choppiness χ 在 packedAssembly 阶段已应用到 D.x / D.z，
@@ -89,6 +90,10 @@ uniform float uLayerContribute0;
 uniform float uLayerContribute1;
 uniform float uLayerContribute2;
 uniform float uLayerContribute3;
+// 第三、第四层 XYZ 位移的额外增益；0 仅去掉短波几何，仍可保留短波着色。
+uniform float uShortWaveGeometryStrength;
+uniform float uLongWaveHeightStrength;
+uniform highp int uShortWaveGainsInSpectrum; // 1: gains were already applied per frequency before IFFT
 
 // ============================================================
 // Varyings → Fragment Shader
@@ -117,7 +122,73 @@ varying float vDisplacementY; // vDisplacementY = displacement.y
 // 主体
 // ============================================================
 
+#ifdef OCEAN_FILTERED_GEOMETRY
+uniform sampler2D uGeometryDisplacementMap0;
+uniform sampler2D uGeometryDisplacementMap1;
+uniform sampler2D uGeometryDisplacementMap2;
+uniform sampler2D uGeometryDisplacementMap3;
+uniform float uGeometrySpacing;
+uniform float uGeometryPatchRadius;
+uniform float uGeometryBlendStart;
+
+vec3 mixGeometryLayers(vec3 d0, vec3 d1, vec3 d2, vec3 d3) {
+  vec3 low = d0 * uLayerContribute0 + d1 * uLayerContribute1;
+  low.y *= max(uLongWaveHeightStrength, 0.0);
+  return low +
+  (d2 * uLayerContribute2 + d3 * uLayerContribute3) *
+    (uShortWaveGainsInSpectrum == 1
+      ? 1.0
+      : max(uShortWaveGeometryStrength, 0.0));
+}
+
+vec3 sampleFullGeometry(vec2 q) {
+  return mixGeometryLayers(
+    texture2DLod(uDisplacementMap0, q / uLayerSize0, 0.0).xyz,
+    texture2DLod(uDisplacementMap1, q / uLayerSize1, 0.0).xyz,
+    texture2DLod(uDisplacementMap2, q / uLayerSize2, 0.0).xyz,
+    texture2DLod(uDisplacementMap3, q / uLayerSize3, 0.0).xyz
+  );
+}
+
+vec3 sampleCoarseGeometry(vec2 q) {
+  return mixGeometryLayers(
+    texture2DLod(uGeometryDisplacementMap0, q / uLayerSize0, 0.0).xyz,
+    texture2DLod(uGeometryDisplacementMap1, q / uLayerSize1, 0.0).xyz,
+    texture2DLod(uGeometryDisplacementMap2, q / uLayerSize2, 0.0).xyz,
+    texture2DLod(uGeometryDisplacementMap3, q / uLayerSize3, 0.0).xyz
+  );
+}
+
+vec3 interpolateCoarseTriangle(vec2 q) {
+  // The patch corner belongs to the coarse lattice even with an odd outer resolution.
+  vec2 grid = (q + uGeometryPatchRadius) / uGeometrySpacing;
+  vec2 p = floor(grid) * uGeometrySpacing - uGeometryPatchRadius;
+  vec2 f = fract(grid);
+  vec3 b = sampleCoarseGeometry(p + vec2(uGeometrySpacing, 0.0));
+  vec3 c = sampleCoarseGeometry(p + vec2(0.0, uGeometrySpacing));
+  // The legacy grid splits each cell along the edge between b and c.
+  if (f.x + f.y <= 1.0) {
+    return sampleCoarseGeometry(p) * (1.0 - f.x - f.y) + b * f.x + c * f.y;
+  }
+  vec3 d = sampleCoarseGeometry(p + vec2(uGeometrySpacing));
+  return b * (1.0 - f.y) + c * (1.0 - f.x) + d * (f.x + f.y - 1.0);
+}
+
+vec3 sampleStitchedGeometry(vec2 q) {
+  float radius = max(abs(q.x), abs(q.y));
+  if (radius >= uGeometryPatchRadius) return sampleCoarseGeometry(q);
+  vec3 fine = sampleFullGeometry(q);
+  if (radius <= uGeometryBlendStart) return fine;
+  float coarseWeight = smoothstep(uGeometryBlendStart, uGeometryPatchRadius, radius);
+  return mix(fine, interpolateCoarseTriangle(q), coarseWeight);
+}
+#endif
+
 void main() {
+  #ifdef OCEAN_FILTERED_GEOMETRY
+  vec2 worldXZ = aVertexPosition.xz;
+  vec3 displacement = sampleStitchedGeometry(worldXZ);
+  #else
   // ==================== 在 model space 采样和处理位移 ====================
   // ---- 1) Model-space 采样准备 ----
   // displacement map 的语义建立在 model space 下，故先做 model→world 拿 worldXZ，再用它作为采样坐标；
@@ -150,7 +221,17 @@ void main() {
   vec3 d1 = texture2D(uDisplacementMap1, worldXZ / uLayerSize1).xyz;
   vec3 d2 = texture2D(uDisplacementMap2, worldXZ / uLayerSize2).xyz;
   vec3 d3 = texture2D(uDisplacementMap3, worldXZ / uLayerSize3).xyz;
-  vec3 displacement = d0 * uLayerContribute0 + d1 * uLayerContribute1 + d2 * uLayerContribute2 + d3 * uLayerContribute3;
+  d0.y *= max(uLongWaveHeightStrength, 0.0);
+  d1.y *= max(uLongWaveHeightStrength, 0.0);
+  vec3 displacement =
+    d0 * uLayerContribute0 +
+    d1 * uLayerContribute1 +
+    (d2 * uLayerContribute2 + d3 * uLayerContribute3) *
+      (uShortWaveGainsInSpectrum == 1
+        ? 1.0
+        : max(uShortWaveGeometryStrength, 0.0));
+
+  #endif
 
   // ---- 3) 应用位移 → 世界空间 ----
   vec3 displacedModelPos = aVertexPosition + displacement;

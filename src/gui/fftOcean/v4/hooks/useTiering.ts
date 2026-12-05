@@ -12,7 +12,7 @@
  */
 
 import type { Pane, FolderApi } from 'tweakpane'
-import { UniformEntry, UniformType } from '@/materials/types/Material'
+import type { MaterialParameter } from '@/rendering/resources/materialParameters'
 import type { Vec3 } from '@/math/types/math'
 import type { FFTOceanGUIDeps } from '@/gui/fftOcean/types/setup-v4'
 import type {
@@ -24,13 +24,16 @@ import type {
   T3SpectrumDescriptor
 } from '../descriptors'
 
-function makeT1UniformEntry(widget: T1Descriptor['widget'], v: number | Vec3): UniformEntry {
+function makeT1UniformEntry(
+  widget: T1Descriptor['widget'],
+  v: number | Vec3
+): Extract<MaterialParameter, { type: 'float' | 'vec3' }> {
   switch (widget) {
     case 'slider':
     case 'log-slider':
-      return { type: UniformType.ONE_F, value: v as number }
+      return { type: 'float', value: v as number }
     case 'color':
-      return { type: UniformType.THREE_FV, value: v as Vec3 }
+      return { type: 'vec3', value: v as Vec3 }
   }
 }
 
@@ -41,14 +44,14 @@ export function useTiering(deps: FFTOceanGUIDeps) {
   const layers = deps.config.layers
 
   function dispatchT1(d: T1Descriptor, v: number | Vec3): void {
-    deps.oceanRenderer.updateMaterialUniforms({
+    deps.setMaterialParameters({
       [d.uname]: makeT1UniformEntry(d.widget, v)
     })
   }
 
   function dispatchT2Contribute(d: T2ContributeDescriptor, v: number): void {
-    deps.oceanRenderer.updateMaterialUniforms({
-      [`uLayerContribute${d.layerIndex}`]: { type: UniformType.ONE_F, value: v }
+    deps.setMaterialParameters({
+      [`uLayerContribute${d.layerIndex}`]: { type: 'float', value: v }
     })
   }
 
@@ -174,6 +177,7 @@ export function useTiering(deps: FFTOceanGUIDeps) {
           color: { type: 'float' }
         })
         .on('change', (e) => {
+          if (deps.isRestoringAppearance?.()) return
           const c = e.value as { r: number; g: number; b: number }
           const next: Vec3 = [c.r, c.g, c.b]
           target[key] = next
@@ -197,6 +201,7 @@ export function useTiering(deps: FFTOceanGUIDeps) {
           step
         })
         .on('change', (e) => {
+          if (deps.isRestoringAppearance?.()) return
           const realV = Math.pow(10, e.value)
           target[key] = realV
           dispatch(d, realV)
@@ -208,14 +213,23 @@ export function useTiering(deps: FFTOceanGUIDeps) {
     // ---- normal slider ----
     const range = d.tier === 'T1' ? (d.range ?? [0, 1]) : d.range
     const step = d.step ?? 0.01
+    /**
+     * GUI 范围是建议调节区间，不是底层参数验证器。
+     * [DESIGN-WEIGHT:3][ocean-gui-preserve-authored-input]
+     * Tweakpane 挂载/refresh 会把越界值写回 target；例如 kMax=80 被截成 50，
+     * change 还会随机重建 H0，破坏固定帧对照。先容纳已验证的有限输入，禁止静默改参。
+     */
+    const current = target[key]
+    const finiteCurrent = typeof current === 'number' && Number.isFinite(current)
     container
       .addBinding(target, key, {
         label: d.name ?? key,
-        min: range[0],
-        max: range[1],
+        min: finiteCurrent ? Math.min(range[0], current) : range[0],
+        max: finiteCurrent ? Math.max(range[1], current) : range[1],
         step
       })
       .on('change', (e) => {
+        if (deps.isRestoringAppearance?.()) return
         const v = e.value as number
         if (isT3) {
           if (e.last) {

@@ -1,7 +1,7 @@
 import { FFT_OCEAN_MATERIAL_DEFAULTS } from '@/materials/water/_config/defaults'
 import { Transform } from '@/objects/utils/Transform'
-import { FFTOceanConfig } from '../types/FFTOceanConfig-MultiLayers'
-import { FFTOceanMaterialConfig } from '@/materials/water/types/FFTOceanMaterialConfig'
+import type { FFTOceanConfig } from '../types/FFTOceanConfig-MultiLayers'
+import type { FFTOceanMaterialConfig } from '@/materials/water/types/FFTOceanMaterialConfig'
 
 /**
  * FFTOceanScene（multi-layers / cascade=4）的场景配置。
@@ -28,6 +28,11 @@ import { FFTOceanMaterialConfig } from '@/materials/water/types/FFTOceanMaterial
 // 1) 材质覆盖：默认 + 远洋风格定制
 // ============================================================
 export const FFT_OCEAN_MATERIAL_OVERRIDES: FFTOceanMaterialConfig = {
+  // 第二组波形：第三、第四层几何更柔和，保留独立的着色细节。
+  // 乘在原 layerContribute 之后，不改变前两层、频谱或水体颜色。
+  shortWaveGeometryStrength: 0.25,
+  shortWaveNormalStrength: 0.5,
+
   // ==================== Toggles ====================
   useEnvironmentMap: 1, // IBL specular（textureCubeLodEXT → 关时 envReflect = 0）
   useFoam: 1, // foam 末尾混色（关时只看 PBR 主体，debug specular aliasing 用）
@@ -38,7 +43,7 @@ export const FFT_OCEAN_MATERIAL_OVERRIDES: FFTOceanMaterialConfig = {
 
   // ==================== SSS (Subsurface Scattering)  ====================
   /**
-   * SSS (Subsurface Scattering) 四项经验模型
+   * 旧 SSS (Subsurface Scattering) 四项经验模型（保留接口说明）
    *   k1 = σ_peak · H · (L·-V)⁴ · (0.5 - 0.5·L·N)³   逆光波峰透光
    *   k2 = σ_view · (V·N)²                            视线垂直穿水
    *   k3 = σ_sh   · (N·L)                             类 Lambert
@@ -58,21 +63,23 @@ export const FFT_OCEAN_MATERIAL_OVERRIDES: FFTOceanMaterialConfig = {
    */
   // scatterColor: [0.0, 0.05, 0.15],
   // scatterPeakColor: [0.0, 0.25, 0.4],
-  // 加少量 R，让蓝"有重量"而不是"塑料感"
-  scatterPeakColor: [0.05, 0.22, 0.35],
+  // 当前 shader 只将峰值配色/强度用于局部压缩、逆光浪脊；不再按高度给整座浪染色。
+  scatterPeakColor: [0.01, 0.7, 0.95],
   scatterColor: [0.02, 0.06, 0.14],
-  wavePeakScatterStrength: 0.3, // σ_peak（k1）
+  wavePeakScatterStrength: 4, // 局部浪脊艺术强度；0 关闭，受压缩与光线方向共同限制。
   scatterStrength: 0.15, // σ_view（k2）
   scatterShadowStrength: 0.25, // σ_sh  （k3）
   ambientDensity: 0.01, // ρ_amb （k4），开了 IBL 后兜底权重可以非常小
   heightStrength: 1.0, // 波高缩放（H，给 SSS k1 用）
 
   // ==================== Cook-Torrance ====================
-  roughness: 0.05, // Beckmann RMS 斜率 m（水非常光滑）
+  /** GGX 感知粗糙度 r；直射光与 IBL 共用 alpha=r²，保留细亮点而不整体抹糊。 */
+  roughness: 0.055,
   foamRoughness: 0.9, // foam 覆盖处的 roughness 增量（接近 lambertian）
 
   // ==================== IBL ====================
-  envirLightStrength: 0.8, // envReflect 艺术增益（HDR 解码 + tonemap 前曝光补偿）
+  /** 当前 HDR 的相对增益；降低大面积灰白反射，避免遮盖水体颜色。 */
+  envirLightStrength: 0.65,
 
   // ==================== 兜底环境色 ====================
   // IBL 关闭时给 SSS k4 用
@@ -80,7 +87,7 @@ export const FFT_OCEAN_MATERIAL_OVERRIDES: FFTOceanMaterialConfig = {
 
   // ==================== Foam ====================
   // scale 越大颗粒越细，但 tile 重复越明显（近距离会看到网格感）
-  foamUVScale: 1.5, // uv = worldXZ · 1.5 → 单 tile ≈ 0.67 m
+  foamUVScale: 0.5, // 单 tile 约 2 m，保留可见颗粒和空洞，降低高频平铺感。
   foamColor: [0.85, 0.9, 0.95], // 微蓝白（模拟泡沫里残留的水色）
 
   // ==================== 阴影 ====================
@@ -102,7 +109,7 @@ export const FFT_OCEAN_MATERIAL_OVERRIDES: FFTOceanMaterialConfig = {
   foamDepthAttenuation: 2.0,
 
   // ==================== 表面缩放 ====================
-  normalStrength: 0.8 // slope 总闸（视觉粗糙感）
+  normalStrength: 1.0 // slope 总闸（视觉粗糙感）
 }
 
 // ============================================================
@@ -156,9 +163,9 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
       spectrum: {
         model: 'jonswap',
         primary: {
-          scale: 0.75,
+          scale: 0.9,
           windSpeed: 10,
-          windDirection: 0,
+          windDirection: 65,
           fetch: 150000,
           spreadBlend: 0.15,
           swell: 0.3,
@@ -166,9 +173,9 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
           shortWavesFade: 0.5
         },
         secondary: {
-          scale: 0.75,
+          scale: 0.25,
           windSpeed: 10,
-          windDirection: 90,
+          windDirection: 110,
           fetch: 100000,
           spreadBlend: 0.15,
           swell: 0.3,
@@ -177,11 +184,12 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
         }
       },
       initialSpectrum: {
-        amplitude: 1.3
+        amplitude: 1.8
       },
       runtime: {
-        choppiness: [1.2, 1.2],
-        foamBias: 0.15,
+        choppiness: [0.95, 0.95],
+        // 在压缩波峰更早生成泡沫；只改艺术阈值，保留原有 Jacobian/历史算法。
+        foamBias: 0.55,
         foamAdd: 0.07,
         foamDecayRate: 0.07,
         foamPower: 1.5
@@ -200,15 +208,15 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
       evaluation: {
         gravity: 9.81,
         depth: 1000,
-        kMin: 0.001,
+        kMin: 0.25,
         kMax: 2.1
       },
       spectrum: {
         model: 'jonswap',
         primary: {
-          scale: 0.65,
+          scale: 0.8,
           windSpeed: 7,
-          windDirection: 270,
+          windDirection: 70,
           fetch: 50000,
           spreadBlend: 0.15,
           swell: 0,
@@ -216,9 +224,9 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
           shortWavesFade: 0.05
         },
         secondary: {
-          scale: 0.65,
+          scale: 0.25,
           windSpeed: 6,
-          windDirection: 180,
+          windDirection: 120,
           fetch: 60000,
           spreadBlend: 0.15,
           swell: 0,
@@ -227,17 +235,17 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
         }
       },
       initialSpectrum: {
-        amplitude: 1.1
+        amplitude: 1.2
       },
       runtime: {
-        choppiness: [1.9, 1.9],
-        foamBias: 0.08,
+        choppiness: [1.1, 1.1],
+        foamBias: 0.5,
         foamAdd: 0.08,
         foamDecayRate: 0.08,
         foamPower: 1.5
       },
       blend: {
-        layerContribute: 0.75
+        layerContribute: 1
       }
     },
 
@@ -250,15 +258,15 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
       evaluation: {
         gravity: 9.81,
         depth: 1000,
-        kMin: 0.025,
-        kMax: 9
+        kMin: 2.1,
+        kMax: 12.5
       },
       spectrum: {
         model: 'jonswap',
         primary: {
-          scale: 0.6,
+          scale: 0.55,
           windSpeed: 4.5,
-          windDirection: 90,
+          windDirection: 70,
           fetch: 2200,
           spreadBlend: 0.1,
           swell: 0.1,
@@ -266,9 +274,9 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
           shortWavesFade: 0.03
         },
         secondary: {
-          scale: 0.3,
+          scale: 0.2,
           windSpeed: 4,
-          windDirection: 180,
+          windDirection: 120,
           fetch: 1500,
           spreadBlend: 0.1,
           swell: 0.15,
@@ -277,17 +285,17 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
         }
       },
       initialSpectrum: {
-        amplitude: 0.8
+        amplitude: 0.9
       },
       runtime: {
-        choppiness: [2.3, 2.3],
-        foamBias: 0.07,
+        choppiness: [0.7, 0.7],
+        foamBias: 0.2,
         foamAdd: 0.03,
         foamDecayRate: 0.08,
         foamPower: 1.5
       },
       blend: {
-        layerContribute: 0.6
+        layerContribute: 0.65
       }
     },
 
@@ -301,14 +309,14 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
         gravity: 9.81,
         depth: 1000,
         kMin: 12.5,
-        kMax: 45
+        kMax: 80
       },
       spectrum: {
         model: 'jonswap',
         primary: {
-          scale: 0.45,
+          scale: 0.3,
           windSpeed: 3,
-          windDirection: 135,
+          windDirection: 70,
           fetch: 320,
           spreadBlend: 0.5,
           swell: 0.1,
@@ -316,9 +324,9 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
           shortWavesFade: 0.001
         },
         secondary: {
-          scale: 0.15,
+          scale: 0.1,
           windSpeed: 2.5,
-          windDirection: 225,
+          windDirection: 130,
           fetch: 220,
           spreadBlend: 0.5,
           swell: 0.08,
@@ -330,14 +338,14 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
         amplitude: 0.7
       },
       runtime: {
-        choppiness: [2.8, 2.8],
+        choppiness: [0.4, 0.4],
         foamBias: 0.1,
         foamAdd: 0,
         foamDecayRate: 0.05,
         foamPower: 1.5
       },
       blend: {
-        layerContribute: 0.35
+        layerContribute: 0.3
       }
     }
   ]

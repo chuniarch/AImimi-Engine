@@ -15,20 +15,15 @@ import {
   type FFTOceanSnapshot
 } from '../persistenceSnapshot'
 
-function debounce<TArgs extends unknown[]>(
-  fn: (...args: TArgs) => void,
-  ms: number
-): (...args: TArgs) => void {
-  let timer: ReturnType<typeof setTimeout> | null = null
-
-  return (...args: TArgs) => {
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), ms)
-  }
-}
-
 export function usePersistence(config: FFTOceanConfig, storageKey: string, debounceMs = 300) {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let disposed = false
   return {
+    dispose(): void {
+      disposed = true
+      if (timer !== null) clearTimeout(timer)
+      timer = null
+    },
     /** 启动时尝试恢复，返回是否真的恢复了 */
     restore(): boolean {
       try {
@@ -50,16 +45,23 @@ export function usePersistence(config: FFTOceanConfig, storageKey: string, debou
     },
 
     /** 每次 onChange 触发；debounce 后真正写盘 */
-    markDirty: debounce(() => {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(takeFFTOceanSnapshot(config)))
-      } catch (error) {
-        console.warn('[usePersistence] save failed:', error)
-      }
-    }, debounceMs),
+    markDirty(): void {
+      if (disposed) return
+      if (timer !== null) clearTimeout(timer)
+      timer = setTimeout(() => {
+        timer = null
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(takeFFTOceanSnapshot(config)))
+        } catch (error) {
+          console.warn('[usePersistence] save failed:', error)
+        }
+      }, debounceMs)
+    },
 
     /** Reset / Clear 用 */
     clear(): void {
+      if (timer !== null) clearTimeout(timer)
+      timer = null
       try {
         localStorage.removeItem(storageKey)
       } catch (error) {

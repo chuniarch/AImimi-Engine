@@ -9,6 +9,7 @@
 import type { Pane, FolderApi } from 'tweakpane'
 import type { FFTOceanConfig } from '@/scenes/water/fftOcean/types/FFTOceanConfig-MultiLayers'
 import { logger } from '@/logging/Logger'
+import type { FFTOceanSnapshot } from '../persistenceSnapshot'
 import type { PersistenceHook } from './usePersistence'
 
 type Container = Pane | FolderApi
@@ -16,9 +17,10 @@ type Container = Pane | FolderApi
 export function usePresets(
   _config: FFTOceanConfig,
   persistence: PersistenceHook,
-  onApply: () => void
+  onApply: () => void,
+  factory: FFTOceanSnapshot = persistence.snapshot()
 ) {
-  const FACTORY = persistence.snapshot()
+  const FACTORY = factory
 
   return {
     attachUI(container: Container): void {
@@ -36,8 +38,9 @@ export function usePresets(
 
       folder.addButton({ title: '♻️ Reset to factory' }).on('click', () => {
         persistence.apply(FACTORY)
-        persistence.clear()
         onApply()
+        // Refresh can emit binding events; cancel their pending saves after all controls settle.
+        persistence.clear()
         logger.info('[usePresets v4] reset to factory defaults')
       })
     }

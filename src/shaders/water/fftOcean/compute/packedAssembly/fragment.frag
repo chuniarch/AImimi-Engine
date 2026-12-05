@@ -14,7 +14,7 @@
  *
  * 输出（MRT，3 个 color attachment）：
  *   gl_FragData[0] = displacement = (Dx·α, Dy, Dz·β, foam)   [m, m, m, ∈[0,1]]
- *   gl_FragData[1] = gradient     = (slopeX_corr, slopeZ_corr, 0, 0)
+ *   gl_FragData[1] = gradient     = (slopeX_corr, slopeZ_corr, slopeX_corr²+slopeZ_corr², 0)
  *   gl_FragData[2] = derivatives  = (∂Dx/∂x, ∂Dz/∂z, ∂Dz/∂x, jacobian)
  *
  * 空域后处理 step-by-step：
@@ -47,7 +47,7 @@ uniform vec2 uChoppiness; // (α, β)，水平位移缩放（艺术量，通常 
 // ---- Foam 累积（详见下方 calcFoam 推导） ----
 uniform sampler2D uPrevDisplacement; // 上一帧 finalFBO 的 attachment 0（仅取 .a = foam）
 uniform float uFoamDecayRate; // EMA 衰减率 λ_decay [1/frame]，默认 0.05
-uniform float uFoamAdd; // 新增 Foam 系数 [1]，默认 0.10
+uniform float uFoamAdd; // 本帧破碎生成的泡沫权重（无量纲），默认 0.10
 uniform float uFoamBias; // J 阈值偏置 [1]，默认 0.20 ← J<bias 即视为破碎
 uniform float uFoamPower; // 锐度指数 [1]，默认 1.5
 
@@ -164,8 +164,16 @@ void main() {
   // ---- 6) MRT 输出 ----
   // attachment 0 : (Dx·α, Dy, Dz·β, foam)
   gl_FragData[0] = vec4(finalDx, Dy, finalDz, foam);
-  // attachment 1 : 修正后斜率（仅 XZ；其余通道留空）
-  gl_FragData[1] = vec4(slopeX_corr, slopeZ_corr, 0.0, 0.0);
+  /**
+ * * [DESIGN-WEIGHT:3][water-slope-filterable-moments]
+ *    * RG 存斜率一阶矩，B 存 |slope|²；现有 mip 生成会同时平均这三项。
+ *    * 因而滤波后可以恢复 variance=E[|s|²]-|E[s]|²。
+ *    * 例如 +0.5/-0.5 平均斜率为零，但二阶矩仍为 0.25，不能误当作平静水面。
+ *    * 不在这里直接存 variance：单个基础 texel 的 variance 为零，无法经 mip 恢复变化量。
+ *    * 只利用原本未使用的 B 通道，不增加附件、纹理、Pass 或改变位移与泡沫历史。
+ */
+  float slopeSecondMoment = slopeX_corr * slopeX_corr + slopeZ_corr * slopeZ_corr;
+  gl_FragData[1] = vec4(slopeX_corr, slopeZ_corr, slopeSecondMoment, 0.0);
   // attachment 2 : Jacobian 原始分量 + det（最后 1 个通道存 det 便于调试可视化）
   gl_FragData[2] = vec4(dDx_dx, dDz_dz, dDz_dx, jacobian);
 

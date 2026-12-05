@@ -24,8 +24,13 @@ describe('DEFAULT_FFT_OCEAN_CONFIG layer authoring contract', () => {
     expect(
       buildInputs.map(({ preparationInput }) => preparationInput.evolutionConfig.size)
     ).toStrictEqual([256, 64, 16, 4])
-    expect(buildInputs.map(({ blendConfig }) => blendConfig.layerContribute)).toStrictEqual([
-      0.95, 0.75, 0.6, 0.35
-    ])
+    // 混合权重属于可编辑的外观输入。适配器必须保留调用方的值，不能写死旧预设。
+    expect(buildInputs.map(({ blendConfig }) => blendConfig.layerContribute)).toStrictEqual(
+      config.layers.map((layer) => layer.blend.layerContribute)
+    )
+    // 本日光预设按频带分工；重叠会重复叠加大波，空带会丢失中小尺度结构。
+    for (let index = 1; index < config.layers.length; index++) {
+      expect(config.layers[index]!.evaluation.kMin).toBe(config.layers[index - 1]!.evaluation.kMax)
+    }
   })
 })

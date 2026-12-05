@@ -1,7 +1,7 @@
-import { WaterMaterialConfig } from '../types/WaterMaterialConfig'
-import { FFTOceanMaterialConfig } from '../types/FFTOceanMaterialConfig'
-import { SineWaveMaterialConfig } from '../types/SineWaveMaterialConfig'
-import { GerstnerWaveMaterialConfig } from '../types/GerstnerWaveMaterialConfig'
+import type { WaterMaterialConfig } from '../types/WaterMaterialConfig'
+import type { FFTOceanMaterialConfig } from '../types/FFTOceanMaterialConfig'
+import type { SineWaveMaterialConfig } from '../types/SineWaveMaterialConfig'
+import type { GerstnerWaveMaterialConfig } from '../types/GerstnerWaveMaterialConfig'
 
 /** 所有水体材质共享的默认值 */
 export const WATER_MATERIAL_DEFAULTS: Required<WaterMaterialConfig> = {
@@ -88,6 +88,10 @@ export const WATER_MATERIAL_DEFAULTS: Required<WaterMaterialConfig> = {
 export const FFT_OCEAN_MATERIAL_DEFAULTS: Required<FFTOceanMaterialConfig> = {
   ...WATER_MATERIAL_DEFAULTS,
 
+  shortWaveGeometryStrength: 1,
+  longWaveHeightStrength: 1,
+  localEmeraldStrength: 0,
+  shortWaveNormalStrength: 1,
   displacementMap: null,
   gradientMap: null,
   dispDerivativeMap: null

@@ -33,6 +33,10 @@ export const TexturePaths = {
     'environment/equirectangular/citrus_orchard_puresky/industrial_sunset_puresky_2k.hdr'
   ),
   // kloofendal_puresky
+  KLOOFENDAL_OVERCAST_PURESKY_2K_HDR: urlJoin(
+    T,
+    'environment/equirectangular/kloofendal_puresky/kloofendal_overcast_puresky_2k.hdr'
+  ),
   KLOOFENDAL_06_PURESKY_2K_EXR: urlJoin(
     T,
     'environment/equirectangular/kloofendal_puresky/06_puresky_2k.exr'
@@ -59,5 +63,7 @@ export const TexturePaths = {
   // ========================================
   // Water / Ocean
   // ========================================
-  FOAM001_COLOR_1K_PNG: urlJoin(T, 'water/foam/Foam001_1K-PNG/Foam001_1K-PNG_Color.png')
+  FOAM001_COLOR_1K_PNG: urlJoin(T, 'water/foam/Foam001_1K-PNG/Foam001_1K-PNG_Color.png'),
+  /** 覆盖率数据；Color 图包含底色/明暗，不能直接代替真正的泡沫空洞。 */
+  FOAM001_OPACITY_1K_PNG: urlJoin(T, 'water/foam/Foam001_1K-PNG/Foam001_1K-PNG_Opacity.png')
 } as const

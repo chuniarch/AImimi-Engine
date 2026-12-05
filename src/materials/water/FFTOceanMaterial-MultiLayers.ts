@@ -16,6 +16,10 @@ export class FFTOceanMaterial extends Material {
     // console.debug(p)
 
     const uniforms: Uniforms = {
+      /** 线性辐亮度合成后才曝光和映射；Scene 可以覆盖，独立使用也有有效输出。 */
+      uDisplayExposure: { type: UniformType.ONE_F, value: 0.8 },
+      uDisplayToneMapping: { type: UniformType.ONE_I, value: 1 },
+
       // ============================================================
       // 1) 相机 / 光照（占位，由 ForwardRenderPass + LightSystem 每帧注入）
       //    V    = normalize(uCameraPos - vWorldPosition) --> 视线
@@ -129,6 +133,11 @@ export class FFTOceanMaterial extends Material {
       //                                    factor = pow(vClipDepth, exp)
       // ============================================================
       uNormalStrength: { type: UniformType.ONE_F, value: p.normalStrength },
+      // 独立材质默认保留原始短波；场景可以分别指定几何与着色增益。
+      uShortWaveGainsInSpectrum: { type: UniformType.ONE_I, value: 0 },
+      uLongWaveHeightStrength: { type: UniformType.ONE_F, value: p.longWaveHeightStrength },
+      uShortWaveGeometryStrength: { type: UniformType.ONE_F, value: p.shortWaveGeometryStrength },
+      uShortWaveNormalStrength: { type: UniformType.ONE_F, value: p.shortWaveNormalStrength },
       uDisplaceDepthAttenuation: { type: UniformType.ONE_F, value: p.displaceDepthAttenuation },
 
       // ============================================================

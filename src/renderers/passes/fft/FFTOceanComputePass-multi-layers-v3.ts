@@ -1,17 +1,18 @@
 import { FBO } from '@/framebuffers/FBO'
-import { RenderPass } from '../types/RenderPass'
+import type { RenderPass } from '../types/RenderPass'
 import { FullScreenQuad } from '@/objects/FullScreenQuad'
 import { Shader } from '@/shaders/Shader'
 import { BaseRenderer } from '@/renderers/BaseRenderer'
 import { ShaderPaths } from '@/shaders/_config/shaderPaths'
 import { Uniforms, UniformType } from '@/materials/types/Material'
-import { FrameContext } from '@/renderers/types/FrameContext'
+import type { FrameContext } from '@/renderers/types/FrameContext'
 import { PerspectiveCamera } from 'three'
-import { Vec2 } from '@/math/types/math'
+import type { Vec2 } from '@/math/types/math'
 import { RealtimeSpectrumGPU } from '@/simulation/ocean/fft/RealtimeSpectrumGPU'
 import { captureGLState, restoreGLState } from '@/utils/gl/withCleanGLState'
-import { PreparedFFTOceanLayer } from '@/simulation/ocean/fft/types/PreparedFFTOceanLayer'
-import { FFTOceanFoamParameterKey } from '@/simulation/ocean/fft/types/FFTOceanLayerRuntimeConfig'
+import type { PreparedFFTOceanLayer } from '@/simulation/ocean/fft/types/PreparedFFTOceanLayer'
+import type { FFTOceanFoamParameterKey } from '@/simulation/ocean/fft/types/FFTOceanLayerRuntimeConfig'
+import { clearFFTOceanFoamHistory } from './clearFFTOceanFoamHistory'
 
 interface LayerState {
   N: number
@@ -550,6 +551,14 @@ export class FFTOceanComputePass implements RenderPass {
     const layer = this.layerStates[layerIndex]
     if (!layer) return
     layer.choppiness = choppiness
+  }
+
+  /** 固定外观重放前清除两份 GPU 泡沫历史；频谱和波浪位移保持原值。 */
+  resetFoamHistory(): void {
+    const textures = this.layerStates.flatMap((layer) =>
+      layer.finalFBOs.map((fbo) => fbo.getTexture(0)!)
+    )
+    clearFFTOceanFoamHistory(this.gl, textures)
   }
 
   // /**

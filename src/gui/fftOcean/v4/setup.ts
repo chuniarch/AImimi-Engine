@@ -36,9 +36,22 @@ const MATERIAL_SECTIONS: SectionSpec[] = [
   { name: '🧭 Material - Normal & Mask', descriptors: NORMAL_MASK_DESCRIPTORS }
 ]
 
-export function setupFFTOceanGUI(pane: Pane, deps: FFTOceanGUIDeps): Pane {
-  const persistence = usePersistence(deps.config, STORAGE_KEY)
-  const tiering = useTiering(deps)
+export function setupFFTOceanGUI(
+  pane: Pane,
+  deps: FFTOceanGUIDeps,
+  storageKey = STORAGE_KEY,
+  onPersistenceReady?: (markDirty: () => void) => void,
+  onConfigApplied?: () => void
+): Pane {
+  const persistence = usePersistence(deps.config, storageKey)
+  deps.registerCleanup?.(() => persistence.dispose())
+  const factory = persistence.snapshot()
+  onPersistenceReady?.(persistence.markDirty)
+  let refreshing = false
+  const tiering = useTiering({
+    ...deps,
+    isRestoringAppearance: () => refreshing || !!deps.isRestoringAppearance?.()
+  })
   const restored = persistence.restore()
 
   MATERIAL_SECTIONS.forEach((s) => {
@@ -62,9 +75,18 @@ export function setupFFTOceanGUI(pane: Pane, deps: FFTOceanGUIDeps): Pane {
     ...MATERIAL_SECTIONS.flatMap((s) => s.descriptors),
     ...layerDescriptors.flat()
   ]
-  const pushAllToGPU = (): void => tiering.pushAll(allDescriptors)
+  const pushAllToGPU = (): void => {
+    tiering.pushAll(allDescriptors)
+    onConfigApplied?.()
+    refreshing = true
+    try {
+      pane.refresh()
+    } finally {
+      refreshing = false
+    }
+  }
 
-  usePresets(deps.config, persistence, pushAllToGPU).attachUI(pane)
+  usePresets(deps.config, persistence, pushAllToGPU, factory).attachUI(pane)
 
   if (restored) pushAllToGPU()
 
