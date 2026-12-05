@@ -14,13 +14,6 @@ import {
   computeReferenceIDFT2D,
   type ReferenceComplexGrid
 } from '../../../helpers/simulation/ocean/computeReferenceIDFT2D'
-import { RealtimeSpectrumGPU as LegacySpectrum } from '@/simulation/ocean/fft/RealtimeSpectrumGPU'
-import { FullScreenQuad } from '@/objects/FullScreenQuad'
-import { Shader } from '@/shaders/Shader'
-import { initCapabilities } from '@/_config/glCapabilities'
-import legacyVS from '@/shaders/water/fftOcean/compute/realtimeSpectrum/vertex.vert?raw'
-import legacyFS from '@/shaders/water/fftOcean/compute/realtimeSpectrum/fragment.frag?raw'
-
 function fixture(N: number, sparse = false, loopSeconds?: number) {
   const canvas = document.createElement('canvas')
   document.body.append(canvas)
@@ -182,52 +175,17 @@ it('SP-B03 N=512 sparse evolution feeds IFFT and matches analytic two-mode sum',
     f.dispose()
   }
 }, 20000)
-it('SP-B04 legacy GPU and new backend agree at the same initial data and time', async () => {
-  const f = fixture(8),
-    canvas = document.createElement('canvas'),
-    gl = canvas.getContext('webgl')!
-  const urls = [legacyVS, legacyFS].map((code) =>
-    URL.createObjectURL(new Blob([code], { type: 'text/plain' }))
-  )
-  let shader: Shader | undefined,
-    quad: FullScreenQuad | undefined,
-    legacy: LegacySpectrum | undefined
-  const framebuffer = gl.createFramebuffer()!
+it('matches the four analytic spectrum fields at successive times on the same GPU resources', () => {
+  const f = fixture(8)
   try {
-    initCapabilities(gl)
-    shader = await Shader.createShader(gl, urls[0]!, urls[1]!)
-    quad = new FullScreenQuad(gl, 'legacy/test')
-    quad.createVBOs(gl)
-    legacy = new LegacySpectrum(gl, f.config, f.initial, quad, shader)
-    const errors: number[] = []
     for (const time of [0, 0.125, 5]) {
-      gl.viewport(0, 0, 8, 8)
-      gl.disable(gl.DEPTH_TEST)
-      gl.disable(gl.DITHER)
-      const old = legacy.generateAtTime(time),
-        fresh = f.owner.generateAtTime(f.backend, time)
-      for (let i = 0; i < 4; i++) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, old[i]!, 0)
-        const pixels = new Float32Array(8 * 8 * 4)
-        gl.readPixels(0, 0, 8, 8, gl.RGBA, gl.FLOAT, pixels)
-        expect(gl.getError()).toBe(gl.NO_ERROR)
-        const reference = { N: 8, real: new Float64Array(64), imag: new Float64Array(64) }
-        for (let k = 0; k < 64; k++) {
-          reference.real[k] = pixels[4 * k]!
-          reference.imag[k] = pixels[4 * k + 1]!
-        }
-        errors.push(compare(f.read(readGPUComplexTexture(f.backend, fresh[i]!)), reference))
-      }
+      const reference = referencePackedSpectrum(f.config, f.initial, time)
+      const result = f.owner.generateAtTime(f.backend, time)
+      result.forEach((field, i) =>
+        compare(f.read(readGPUComplexTexture(f.backend, field)), reference[i]!)
+      )
     }
-    await evidence(f, 'legacy-compare', { errors })
   } finally {
-    legacy?.dispose()
-    quad?.dispose()
-    shader?.dispose()
-    gl.deleteFramebuffer(framebuffer)
-    for (const url of urls) URL.revokeObjectURL(url)
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
     f.dispose()
   }
 })

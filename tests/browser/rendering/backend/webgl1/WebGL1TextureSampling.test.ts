@@ -414,22 +414,6 @@ describe('WebGL1 texture sampling real GPU', () => {
     expect(parameters).toHaveBeenCalledTimes(8)
   })
 
-  it('repeated native edits to an escaped legacy handle never produce stale sampler hits', () => {
-    const f = fixture()
-    const output = f.target('nearest')
-    f.produce(output)
-    const texture = output.attachments.colors[0]!.texture
-    const handle = f.backend.borrowSurfaceTexture(texture)
-    const consumer = f.consumer(texture, true)
-    for (let i = 0; i < 2; i++) {
-      f.gl.bindTexture(f.gl.TEXTURE_2D, handle)
-      f.gl.texParameteri(f.gl.TEXTURE_2D, f.gl.TEXTURE_MAG_FILTER, f.gl.LINEAR)
-      f.gl.texParameteri(f.gl.TEXTURE_2D, f.gl.TEXTURE_MIN_FILTER, f.gl.LINEAR)
-      f.gl.bindTexture(f.gl.TEXTURE_2D, null)
-      f.consume(consumer, () => expect(readPixel(f.gl, 16, 16)).toEqual([255, 0, 0, 255]))
-    }
-  })
-
   /** Given CPU 像素数组；When 同一来源重复 draw；Then 两次真实采样都保留四格颜色。 */
   it('DataTexture2D 经 Backend 上传并重复采样', () => {
     const f = fixture()

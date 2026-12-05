@@ -156,7 +156,7 @@ function mountHW2GUI(options: HW2GUIOptions, reportFailure: (error: unknown) => 
 /**
  * 作业入口打开渲染会话之后、交出 disposer 之前失败：离开新模式，再传播原错误。
  *
- * 不离开的话会话一直占着设备，切换器以后的 beforeLoad（assertLegacyMode）都会被拒。
+ * 不离开的话会话一直占着设备，切换器以后的 beforeLoad（assertSessionClosed）都会被拒。
  * 离开也失败时两个错误一起抛出，不让清理错误盖掉入口错误。
  */
 function leaveRenderModeAfterFailedEntry(
@@ -316,7 +316,7 @@ export async function setupGames202HWSceneGUI(
           return openDeferredSceneSession(ctx, reportFailure)
       }
     },
-    () => ctx.engine.assertLegacyMode()
+    () => ctx.engine.assertSessionClosed()
   )
 
   try {

@@ -248,16 +248,15 @@ describe('HW1 real Mary + Floor / lit receiver', () => {
   /**
    * [DESIGN-WEIGHT:3][hw1-engine-real-handoff]
    * 真正经过应用 GUI、两个真实 loader、Engine rAF 与同一 context，spy 只观察不替换实现。
-   * HW2→HW1 后旧场景必须释放，HW1 帧不得触发 legacy render；关闭后才能再次走旧帧。
+   * HW2→HW1 后释放上个场景，关闭会话后回收 HW1 的 GPU 资源。
    */
-  it('真实 GUI 从 HW2 切入 HW1，再退出到旧模式，GPU 资源和帧归属随会话交接', async () => {
+  it('真实 GUI 从 HW2 切入 HW1，再关闭会话，GPU 资源和帧归属随会话交接', async () => {
     const canvas = document.createElement('canvas')
     const stack = document.createElement('div')
     stack.id = 'gui-stack'
     document.body.append(canvas, stack)
     const engine = Engine.create(canvas)
     const gl = requireNonNull(canvas.getContext('webgl'), () => new Error('WebGL required'))
-    const legacy = vi.spyOn(engine.legacyRenderer, 'render')
     const textures = vi.spyOn(gl, 'createTexture')
     const buffers = vi.spyOn(gl, 'createBuffer')
     const framebuffers = vi.spyOn(gl, 'createFramebuffer')
@@ -267,15 +266,12 @@ describe('HW1 real Mary + Floor / lit receiver', () => {
         if (close) await close()
       } finally {
         engine.dispose()
-        legacy.mockRestore()
         textures.mockRestore()
         buffers.mockRestore()
         framebuffers.mockRestore()
         gl.getExtension('WEBGL_lose_context')?.loseContext()
         stack.remove()
         canvas.remove()
-        // 旧 PerformanceMonitor 尚无 dispose；只移除本测试创建的诊断 DOM。
-        document.getElementById('performance-monitor')?.remove()
       }
     })
     await engine.loadScene(async (context) => {
@@ -301,12 +297,11 @@ describe('HW1 real Mary + Floor / lit receiver', () => {
     const mesh = current.children.find((entry): entry is Mesh => entry instanceof Mesh)!
     await vi.waitFor(() => expect(mesh.material.blocks[0]!.version).toBeGreaterThan(0))
     expect(previous.disposed).toBe(true)
-    expect(legacy).not.toHaveBeenCalled()
     expect(engine.running).toBe(true)
     expect(engine.lastFailure).toBeNull()
     expect(engine.lastSceneCleanupFailure).toBeNull()
     expect(engine.lastPipelineCleanupFailure).toBeNull()
-    expect(() => engine.assertLegacyMode()).toThrow()
+    expect(() => engine.assertSessionClosed()).toThrow()
     engine.stop()
     const createdTextures = textures.mock.results
       .map((result) => result.value as WebGLTexture | null)
@@ -324,12 +319,11 @@ describe('HW1 real Mary + Floor / lit receiver', () => {
     close = undefined
     expect(current.disposed).toBe(true)
     expect(engine.currentSceneBinding).toBeNull()
-    expect(() => engine.assertLegacyMode()).not.toThrow()
+    expect(() => engine.assertSessionClosed()).not.toThrow()
     expect(createdTextures.every((handle) => !gl.isTexture(handle))).toBe(true)
     expect(createdBuffers.every((handle) => !gl.isBuffer(handle))).toBe(true)
     expect(createdFramebuffers.every((handle) => !gl.isFramebuffer(handle))).toBe(true)
     engine.start()
-    await vi.waitFor(() => expect(legacy).toHaveBeenCalled())
     engine.stop()
     console.info(
       JSON.stringify({
@@ -337,7 +331,7 @@ describe('HW1 real Mary + Floor / lit receiver', () => {
         texturesDeleted: createdTextures.length,
         buffersDeleted: createdBuffers.length,
         framebuffersDeleted: createdFramebuffers.length,
-        legacyOnlyAfterExit: true
+        sessionClosed: true
       })
     )
   }, 30000)

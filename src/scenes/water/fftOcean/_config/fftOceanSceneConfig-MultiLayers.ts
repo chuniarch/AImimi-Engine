@@ -10,11 +10,11 @@ import type { FFTOceanMaterialConfig } from '@/materials/water/types/FFTOceanMat
  *   1. FFT_OCEAN_MATERIAL_OVERRIDES — 仅覆盖 FFT_OCEAN_MATERIAL_DEFAULTS 中
  *      与"远洋海面"风格不一致的字段。其余字段沿用 defaults.ts 中的默认值。
  *      → 对应 shader：fragment-multi-layers.frag
- *      → 对应 material：FFTOceanMaterial-MultiLayers.ts
+ *      → 对应 material：rendering/createOceanSurfaceMaterial.ts
  *
  *   2. DEFAULT_FFT_OCEAN_CONFIG — 完整的 FFTOceanConfig：
- *      Mesh + Material + Renderer + FFT layer authoring config（4 层）。
- *      ⚠️ layers 的长度若 > 4，多余层会被 shader 忽略。
+ *      Mesh + Material + FFT layer authoring config（4 层）。
+ *      材质需要恰好四层 FFT 输入。
  *
  * 物理量单位约定：
  *   - 长度 / size / fetch：米
@@ -106,14 +106,13 @@ export const FFT_OCEAN_MATERIAL_OVERRIDES: FFTOceanMaterialConfig = {
 
   // ==================== 水深衰减 ====================
   displaceDepthAttenuation: 1.0,
-  foamDepthAttenuation: 2.0,
 
   // ==================== 表面缩放 ====================
   normalStrength: 1.0 // slope 总闸（视觉粗糙感）
 }
 
 // ============================================================
-// 2) 场景完整配置：Mesh + Material + Renderer + FFT cascade
+// 2) 场景完整配置：Mesh + Material + FFT cascade
 // ============================================================
 export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
   // ==================== Mesh ====================
@@ -126,10 +125,6 @@ export const DEFAULT_FFT_OCEAN_CONFIG: FFTOceanConfig = {
     ...FFT_OCEAN_MATERIAL_DEFAULTS,
     ...FFT_OCEAN_MATERIAL_OVERRIDES
   },
-
-  // ==================== Renderer ====================
-  renderingMode: 'MESH', // 'MESH'
-  // renderingMode: LineRenderMode.LINES, //  LineRenderMode.LINES（debug 用）
 
   // ==================== FFT Calculate ====================
   /**

@@ -6,7 +6,7 @@ import { assertTextureOperation } from './WebGL1TextureUploadSupport'
  * 采样参数配置只改变当前单元的纹理绑定，不读取或修改 UNPACK 上传状态。
  * callback 必须同步，不能上传像素、切换活动单元或修改另一种 target 的绑定。
  * GL 错误按保存、应用、恢复边界检查；生命周期守卫仍覆盖每条资源命令。
- * Manager 只在 sampler 缓存未命中时调用；首次应用、参数变化和 legacy 借用仍完整查错。
+ * Manager 只在 sampler 缓存未命中时调用；首次应用和参数变化仍完整查错。
  */
 export function withTextureSamplingState<T>(
   gl: WebGLRenderingContext,

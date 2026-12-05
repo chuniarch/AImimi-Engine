@@ -41,7 +41,6 @@ describe('FFT Ocean GUI persistence snapshot', () => {
   it('拍摄材质配置快照时复制所有元组字段', () => {
     const config = createConfig()
     config.materialConfig.ambientColor = [0.1, 0.2, 0.3]
-    config.materialConfig.depthCenter = [10, 20]
     config.materialConfig.scatterColor = [0.3, 0.4, 0.5]
     config.materialConfig.scatterPeakColor = [0.6, 0.7, 0.8]
     config.materialConfig.foamColor = [0.9, 0.8, 0.7]
@@ -50,7 +49,6 @@ describe('FFT Ocean GUI persistence snapshot', () => {
     const snapshot = takeFFTOceanSnapshot(config)
     const tupleFields = [
       'ambientColor',
-      'depthCenter',
       'scatterColor',
       'scatterPeakColor',
       'foamColor',
@@ -61,6 +59,26 @@ describe('FFT Ocean GUI persistence snapshot', () => {
       expect(snapshot.materialConfig[field]).toStrictEqual(config.materialConfig[field])
       expect(snapshot.materialConfig[field]).not.toBe(config.materialConfig[field])
     }
+  })
+
+  it('恢复旧存档的有效外观和逐层泡沫参数，再次保存时丢弃过时的材质字段', () => {
+    const config = createConfig()
+    const old = takeFFTOceanSnapshot(config)
+    const materialConfig = {
+      ...old.materialConfig,
+      roughness: 0,
+      useDiffuseMap: 1,
+      displacementMap: null,
+      depthCenter: [10, 20],
+      foamAdd: 99
+    }
+    old.layers[0]!.runtime.foamAdd = 0.12
+
+    applyFFTOceanSnapshot({ ...old, materialConfig }, config)
+    const saved = takeFFTOceanSnapshot(config)
+    expect(saved.materialConfig).toStrictEqual({ roughness: 0 })
+    expect(saved.layers[0]!.runtime.foamAdd).toBe(0.12)
+    expect(config.materialConfig).toStrictEqual(saved.materialConfig)
   })
 
   it('应用快照时保留 Tweakpane 已绑定对象的身份并写入显式 0', () => {
@@ -135,7 +153,6 @@ function createConfig(): FFTOceanConfig {
     materialConfig: {
       roughness: 0.05
     },
-    renderingMode: 'MESH',
     layers: [
       {
         grid: {

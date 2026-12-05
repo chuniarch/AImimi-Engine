@@ -24,7 +24,7 @@ function readEnergyTable(image: HTMLImageElement) {
 
 export async function loadHW4Assets(signal: AbortSignal) {
   signal.throwIfAborted()
-  const model = BALL_SCENE_CONFIG.modelConfigs[0]!
+  const model = BALL_SCENE_CONFIG.modelConfigs[0]
   const [parts, energy, average, images] = await Promise.all([
     loadGLTF(model.path, model.name),
     loadImageAsync(LUT_PATHS.BALL_GGX_E_LUT),

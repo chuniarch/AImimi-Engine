@@ -10,9 +10,4 @@ export interface FFTOceanMaterialConfig extends WaterMaterialConfig {
   localEmeraldStrength?: number
   /** 第三、第四层着色坡度的额外增益；不会改变网格位移。 */
   shortWaveNormalStrength?: number
-
-  // FFT 输出纹理（由 ComputePass 绑定，初始为 null）
-  displacementMap?: WebGLTexture | null
-  gradientMap?: WebGLTexture | null
-  dispDerivativeMap?: WebGLTexture | null
 }

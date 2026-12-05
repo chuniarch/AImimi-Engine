@@ -1,10 +1,9 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { page } from 'vitest/browser'
 import { Engine } from '@/engine'
-import { FrameClock } from '@/renderers/FrameClock'
+import { readReferenceFrame } from '../../fixtures/readReferenceFrame'
 import { Mesh } from '@/rendering/scene/Mesh'
 import { createHW3Scene } from '@/scenes/games202/hw3/cave/createHW3Scene'
-import { loadHW3Scene } from '@/scenes/games202/hw3/cave/loadHW3Scene'
 
 it('reproduces the visible Cave pixels from both legacy camera poses and renders optional cast shadows', async () => {
   const width = 640,
@@ -16,15 +15,11 @@ it('reproduces the visible Cave pixels from both legacy camera poses and renders
   document.body.append(canvas, stack)
   const engine = Engine.create(canvas, { pixelRatio: () => 1 })
   const gl = canvas.getContext('webgl')!
-  const clock = new FrameClock(gl)
-  let closeLegacy: (() => void) | undefined
   onTestFinished(() => {
-    closeLegacy?.()
     engine.dispose()
     gl.getExtension('WEBGL_lose_context')?.loseContext()
     canvas.remove()
     stack.remove()
-    document.getElementById('performance-monitor')?.remove()
   })
   function pixels() {
     const rgba = new Uint8Array(width * height * 4)
@@ -32,27 +27,17 @@ it('reproduces the visible Cave pixels from both legacy camera poses and renders
     expect(gl.getError()).toBe(gl.NO_ERROR)
     return rgba
   }
-  await engine.loadScene(async (ctx) => {
-    closeLegacy = await loadHW3Scene(ctx)
-  })
   expect([gl.drawingBufferWidth, gl.drawingBufferHeight]).toEqual([width, height])
-  const poses = [0, 0.2].map((angle) => {
-    const position: [number, number, number] = [
-      30 * (Math.cos(angle) + Math.sin(angle)),
-      10,
-      30 * (Math.cos(angle) - Math.sin(angle))
-    ]
-    engine.camera.position.set(...position)
-    engine.camera.lookAt(0, 10, 0)
-    engine.camera.updateMatrixWorld()
-    engine.legacyRenderer.render(clock.tick())
-    // The original shadow pass can leave INVALID_OPERATION on this GPU.
-    expect([gl.NO_ERROR, gl.INVALID_OPERATION]).toContain(gl.getError())
-    return { position, angle, before: pixels() }
-  })
-  closeLegacy!()
-  closeLegacy = undefined
-  engine.legacyRenderer.clearRenderPasses()
+  const poses = await Promise.all(
+    [0, 0.2].map(async (angle) => {
+      const position: [number, number, number] = [
+        30 * (Math.cos(angle) + Math.sin(angle)),
+        10,
+        30 * (Math.cos(angle) - Math.sin(angle))
+      ]
+      return { position, angle, before: await readReferenceFrame('hw3-' + angle, width, height) }
+    })
+  )
   await engine.enterRenderMode()
   const setup = await createHW3Scene(new AbortController().signal)
   engine.setScene(setup)

@@ -118,30 +118,6 @@ describe('texture sampling state without upload state', () => {
     expect(f.gl.getParameter(f.gl.ACTIVE_TEXTURE)).toBe(f.gl.TEXTURE0 + 1)
   })
 
-  it('explicit legacy invalidation forces a checked application on the next sample', () => {
-    const f = ready()
-    f.sample()
-    f.textures.invalidateSamplerCache()
-    f.clearCommands()
-    f.sample()
-    expect(f.commands.filter((c) => c.operation === 'getError')).toHaveLength(4)
-    expect(f.commands.filter((c) => c.operation === 'texParameteri')).toHaveLength(4)
-    f.clearCommands()
-    f.sample()
-    expect(f.commands.some((c) => c.operation === 'getError')).toBe(false)
-  })
-
-  it('escaped legacy handles remain uncached across repeated uses', () => {
-    const f = ready()
-    expect(f.textures.borrowForLegacySampling(f.p)).toBe(f.record.handle)
-    for (let i = 0; i < 2; i++) {
-      f.clearCommands()
-      f.textures.sample(createTextureSamplingBinding(f.p))
-      expect(f.commands.filter((c) => c.operation === 'texParameteri')).toHaveLength(4)
-      expect(f.commands.filter((c) => c.operation === 'getError')).toHaveLength(4)
-    }
-  })
-
   it('partial sampler failure invalidates the previously successful values', () => {
     const f = ready()
     f.sample()

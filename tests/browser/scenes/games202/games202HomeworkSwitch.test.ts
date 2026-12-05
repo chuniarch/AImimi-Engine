@@ -3,7 +3,7 @@ import { page } from 'vitest/browser'
 import { Engine } from '@/engine'
 import { loadGames202Scenes } from '@/scenes/games202/loadGames202Scene'
 
-it('draws every Games202 menu entry without rendering or clearing legacy passes', async () => {
+it('draws every Games202 menu entry and releases the final session', async () => {
   await page.viewport(640, 360)
   const canvas = document.createElement('canvas')
   const stack = document.createElement('div')
@@ -11,8 +11,6 @@ it('draws every Games202 menu entry without rendering or clearing legacy passes'
   document.body.append(canvas, stack)
   const engine = Engine.create(canvas, { pixelRatio: () => 1 })
   const gl = canvas.getContext('webgl')!
-  const legacyRender = vi.spyOn(engine.legacyRenderer, 'render')
-  const legacyClear = vi.spyOn(engine.legacyRenderer, 'clearRenderPasses')
   const drawElements = vi.spyOn(gl, 'drawElements')
   const drawArrays = vi.spyOn(gl, 'drawArrays')
   let close: (() => Promise<void>) | undefined
@@ -21,8 +19,6 @@ it('draws every Games202 menu entry without rendering or clearing legacy passes'
     try {
       await close?.()
     } finally {
-      legacyRender.mockRestore()
-      legacyClear.mockRestore()
       drawElements.mockRestore()
       drawArrays.mockRestore()
       try {
@@ -31,12 +27,10 @@ it('draws every Games202 menu entry without rendering or clearing legacy passes'
         gl.getExtension('WEBGL_lose_context')?.loseContext()
         canvas.remove()
         stack.remove()
-        document.getElementById('performance-monitor')?.remove()
       }
     }
   })
 
-  await engine.init()
   await engine.loadScene(async (ctx) => {
     close = await loadGames202Scenes(ctx)
   })
@@ -65,8 +59,6 @@ it('draws every Games202 menu entry without rendering or clearing legacy passes'
     expect(engine.lastFailure).toBeNull()
     expect(engine.lastSceneCleanupFailure).toBeNull()
     expect(engine.lastPipelineCleanupFailure).toBeNull()
-    expect(legacyRender).not.toHaveBeenCalled()
-    expect(legacyClear).not.toHaveBeenCalled()
     return scene
   }
 
@@ -90,8 +82,6 @@ it('draws every Games202 menu entry without rendering or clearing legacy passes'
   close = undefined
   expect(current.disposed).toBe(true)
   expect(engine.currentSceneBinding).toBeNull()
-  expect(() => engine.assertLegacyMode()).not.toThrow()
+  expect(() => engine.assertSessionClosed()).not.toThrow()
   // Engine.dispose() performs its own application-level cleanup after these assertions.
-  expect(legacyRender).toHaveBeenCalledTimes(0)
-  expect(legacyClear).toHaveBeenCalledTimes(0)
 }, 90000)

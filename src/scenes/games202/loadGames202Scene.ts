@@ -7,5 +7,5 @@ import type { SceneContext } from '../types/SceneContext'
  * 经由 Engine.loadScene 调用时，返回值所有权仍见 setup 中的 root-session TODO。
  */
 export async function loadGames202Scenes(ctx: SceneContext): Promise<() => Promise<void>> {
-  return setupGames202HWSceneGUI({ engine: ctx.engine, canvas: ctx.gl.canvas as HTMLCanvasElement })
+  return setupGames202HWSceneGUI({ engine: ctx.engine, canvas: ctx.canvas })
 }

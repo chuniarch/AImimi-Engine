@@ -5,12 +5,12 @@ import { mountOpenSeaControls } from './mountControls'
 import { readOpenSeaSettings } from './settings'
 
 export async function loadOpenSeaScene(
-  { engine, gl }: SceneContext,
+  { engine, canvas }: SceneContext,
   onPreparationChange?: ReportOceanPreparation
 ) {
   const query = new URLSearchParams(window.location.search)
   const settings = readOpenSeaSettings(query)
-  const session = openFFTOceanScene(engine, gl.canvas as HTMLCanvasElement, {
+  const session = openFFTOceanScene(engine, canvas, {
     onPreparationChange,
     fftResolutionLimit: readOceanFFTResolutionLimit(query),
     appearance: 'open-sea',
@@ -23,5 +23,5 @@ export async function loadOpenSeaScene(
     mountGUI: (setup, canvas) => mountOpenSeaControls(setup, canvas, settings.view, settings.mode)
   })
   await session.ready
-  return () => session.dispose()
+  return session.dispose
 }

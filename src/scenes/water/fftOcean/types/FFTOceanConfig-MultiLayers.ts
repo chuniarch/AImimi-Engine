@@ -1,6 +1,5 @@
 import type { FFTOceanMaterialConfig } from '@/materials/water/types/FFTOceanMaterialConfig'
 import type { Transform } from '@/objects/utils/Transform'
-import type { RenderingMode } from '@/scenes/water/types/RenderingMode'
 import type { FFTOceanLayerAuthoringConfig } from './FFTOceanLayerAuthoringConfig'
 
 /** FFT Ocean 整个场景的可编辑配置。 */
@@ -16,9 +15,6 @@ export interface FFTOceanConfig {
 
   /** 最终水面材质的可编辑参数。 */
   materialConfig: FFTOceanMaterialConfig
-
-  /** 渲染模式 */
-  renderingMode: RenderingMode
 
   /**
    * 按低频到高频排列的 FFT cascade authoring live state。

@@ -1,3 +1,4 @@
+import { FFT_OCEAN_MATERIAL_DEFAULTS } from '@/materials/water/_config/defaults'
 import type { FFTOceanMaterialConfig } from '@/materials/water/types/FFTOceanMaterialConfig'
 import type { FFTOceanConfig } from '@/scenes/water/fftOcean/types/FFTOceanConfig-MultiLayers'
 import type { FFTOceanLayerAuthoringConfig } from '@/scenes/water/fftOcean/types/FFTOceanLayerAuthoringConfig'
@@ -41,42 +42,17 @@ export function applyFFTOceanSnapshot(snapshot: FFTOceanSnapshot, config: FFTOce
   })
 }
 
-function copyVec2(value: [number, number]): [number, number] {
-  return [value[0], value[1]]
-}
-
-function copyVec3(value: [number, number, number]): [number, number, number] {
-  return [value[0], value[1], value[2]]
-}
-
 function copyMaterialConfig(config: FFTOceanMaterialConfig): FFTOceanMaterialConfig {
-  const copy: FFTOceanMaterialConfig = { ...config }
-
-  if (config.ambientColor !== undefined) {
-    copy.ambientColor = copyVec3(config.ambientColor)
-  }
-
-  if (config.depthCenter !== undefined) {
-    copy.depthCenter = copyVec2(config.depthCenter)
-  }
-
-  if (config.scatterColor !== undefined) {
-    copy.scatterColor = copyVec3(config.scatterColor)
-  }
-
-  if (config.scatterPeakColor !== undefined) {
-    copy.scatterPeakColor = copyVec3(config.scatterPeakColor)
-  }
-
-  if (config.foamColor !== undefined) {
-    copy.foamColor = copyVec3(config.foamColor)
-  }
-
-  if (config.fogColor !== undefined) {
-    copy.fogColor = copyVec3(config.fogColor)
-  }
-
-  return copy
+  // 旧存档可能带有已移除的材质字段。只恢复仍可编辑的参数，并复制颜色数组。
+  const names = Object.keys(FFT_OCEAN_MATERIAL_DEFAULTS) as (keyof FFTOceanMaterialConfig)[]
+  return Object.fromEntries(
+    names
+      .filter((name) => Object.hasOwn(config, name))
+      .map((name) => {
+        const value = config[name]
+        return [name, Array.isArray(value) ? [...value] : value]
+      })
+  )
 }
 
 function copyLayerAuthoringConfig(

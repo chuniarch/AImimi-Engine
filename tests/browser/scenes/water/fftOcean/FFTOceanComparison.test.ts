@@ -2,10 +2,11 @@ import { expect, it, onTestFinished } from 'vitest'
 import { page } from 'vitest/browser'
 import { Engine } from '@/engine'
 import { openFFTOceanScene } from '@/scenes/water/fftOcean/loadFFTOceanScene'
-import { loadFFTOceanScene as loadLegacy } from '@/scenes/water/fftOcean/loadFFTOceanScene-multi-layers-v4'
+import { readReferenceFrame } from '../../fixtures/readReferenceFrame'
 import { DEFAULT_FFT_OCEAN_CONFIG as config } from '@/scenes/water/fftOcean/_config/fftOceanSceneConfig-MultiLayers'
 
 it('matches the legacy frozen ocean in reflection, underwater, foam and composite views', async () => {
+  await page.viewport(640, 360)
   const oldURL = location.href
   const storage = localStorage.getItem('fftOcean.gui.v5.snapshot')
   localStorage.removeItem('fftOcean.gui.v5.snapshot')
@@ -22,22 +23,16 @@ it('matches the legacy frozen ocean in reflection, underwater, foam and composit
   config.layers.forEach((l) => {
     l.grid.fftResolution = 32
   })
-  const oldCanvas = document.createElement('canvas'),
-    canvas = document.createElement('canvas')
-  document.body.append(oldCanvas, canvas)
-  const oldEngine = Engine.create(oldCanvas),
-    engine = Engine.create(canvas)
+  const canvas = document.createElement('canvas')
+  document.body.append(canvas)
+  const engine = Engine.create(canvas, { pixelRatio: () => 1 })
   const session = openFFTOceanScene(engine, canvas, { seed: 1234, appearance: 'legacy' })
-  const gl = canvas.getContext('webgl')!,
-    oldGL = oldCanvas.getContext('webgl')!
+  const gl = canvas.getContext('webgl')!
   onTestFinished(async () => {
     await session.dispose()
     engine.dispose()
-    oldEngine.dispose()
     gl.getExtension('WEBGL_lose_context')?.loseContext()
-    oldGL.getExtension('WEBGL_lose_context')?.loseContext()
     canvas.remove()
-    oldCanvas.remove()
     stack.remove()
     config.surfaceMeshResolution = before.resolution
     config.layers.forEach((l, i) => {
@@ -48,25 +43,13 @@ it('matches the legacy frozen ocean in reflection, underwater, foam and composit
     else localStorage.setItem('fftOcean.gui.v5.snapshot', storage)
   })
   const setup = await session.ready
-  await oldEngine.loadScene(loadLegacy)
-  const panes = Array.from(stack.children)
-  const newPane = panes[0]!,
-    oldPane = panes[1]!
+  const newPane = stack.firstElementChild!
   function button(p: Element, title: string) {
     const b = Array.from(p.querySelectorAll('button')).find((b) => b.textContent === title)
     expect(b).toBeDefined()
     b!.click()
   }
   let frame = 0
-  const oldDraw = () =>
-    oldEngine.legacyRenderer.render({
-      frame: ++frame,
-      elapsedTime: frame / 60,
-      deltaTime: 1 / 60,
-      resolution: { width: canvas.width, height: canvas.height },
-      mouse: { x: 0, y: 0, clickX: 0, clickY: 0, pressed: false },
-      textureUnitCounter: 0
-    })
   const draw = () =>
     engine.render({
       frameNumber: ++frame,
@@ -77,7 +60,6 @@ it('matches the legacy frozen ocean in reflection, underwater, foam and composit
       pixelRatio: 1
     })
   for (let i = 0; i < 33; i++) {
-    oldDraw()
     draw()
     await new Promise<void>((r) => requestAnimationFrame(() => r()))
   }
@@ -100,9 +82,7 @@ it('matches the legacy frozen ocean in reflection, underwater, foam and composit
     return a
   }
   button(newPane, 'Reset ocean appearance')
-  button(oldPane, 'Reset ocean appearance')
   for (let i = 0; i < 33; i++) {
-    oldDraw()
     draw()
     await new Promise<void>((r) => requestAnimationFrame(() => r()))
   }
@@ -110,9 +90,7 @@ it('matches the legacy frozen ocean in reflection, underwater, foam and composit
   const metrics = []
   for (const mode of [5, 4, 19, 14, 0]) {
     view(newPane, mode)
-    view(oldPane, mode)
-    oldDraw()
-    const a = read(oldGL)
+    const a = await readReferenceFrame('fft-' + mode, canvas.width, canvas.height)
     draw()
     const b = read(gl)
     let total = 0,
@@ -137,10 +115,5 @@ it('matches the legacy frozen ocean in reflection, underwater, foam and composit
   metrics.forEach((m) => {
     expect(m.mean, 'mode ' + m.mode).toBeLessThan(1)
     expect(m.changedFraction, 'mode ' + m.mode).toBeLessThan(0.03)
-  })
-  stack.style.display = 'none'
-  await page.screenshot({
-    path: '/Users/zhanghaoting/code-projects/Games/GAMES202/Homework/refactored-games202-project/codex-workspace/codex-fft-ocean-reference-plan/2026-11-25-short-wave-gains-integration/verification/legacy-comparison.png',
-    element: canvas
   })
 }, 300000)

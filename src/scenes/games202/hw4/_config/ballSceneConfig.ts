@@ -1,9 +1,6 @@
-import { ShaderPaths } from '@/shaders/_config/shaderPaths'
-import type { BallSceneConfig } from '../types/BallSceneConfig'
 import { Transform } from '@/objects/utils/Transform'
 import type { CubeMapImagesConfig } from '@/loaders/types/loadCubeMapImages'
 import { ModelPaths } from '@/models/_config/modelPaths'
-import { hw4Light } from '@/lights/directionalLight/_presets/hw4Lights'
 import type { Vec3 } from '@/math/types/math'
 import { TexturePaths } from '@/textures/_config/texturePaths'
 
@@ -66,7 +63,13 @@ const BALL_ROTATION_X = 0
 const BALL_ROTATION_Y = 180
 const BALL_ROTATION_Z = 0
 
-export const BALL_SCENE_CONFIG: BallSceneConfig = {
+export const hw4Light = {
+  position: [60, 20, 30],
+  target: [60, 20, 20],
+  radiance: [10, 10, 10]
+} as const
+
+export const BALL_SCENE_CONFIG = {
   cameraConfig: {
     position: [30, 0, 80],
     target: [30, 0, 0]
@@ -75,9 +78,6 @@ export const BALL_SCENE_CONFIG: BallSceneConfig = {
     {
       path: ModelPaths.HW4_BALL,
       name: 'ball',
-      format: 'gltf',
-      vertShaderPath: ShaderPaths.HW4_COOK_TORRANCE_VERTEX,
-      fragShaderPath: ShaderPaths.HW4_COOK_TORRANCE_FRAGMENT,
       transforms: createXYTranslationTransforms(
         1,
         ROUGHNESS_LEVELS.length,
@@ -88,28 +88,10 @@ export const BALL_SCENE_CONFIG: BallSceneConfig = {
         [BALL_ROTATION_X, BALL_ROTATION_Y, BALL_ROTATION_Z],
         [BALL_SCALE_X, BALL_SCALE_Y, BALL_SCALE_Z]
       )
-      // material: (
-      //   funcName: string,
-      //   rendererName: string,
-      //   metallic: number, // 金属度 0~1
-      //   roughness: number, // 粗糙度 0~1
-      //   sharedTextures: SharedTextures
-      // ) =>
-      //   new CookTorranceMaterial(
-      //     `${funcName} CookTorranceMaterial<${rendererName}>`,
-      //     sharedTextures.albedoMap,
-      //     metallic,
-      //     roughness,
-      //     sharedTextures.brdfLutMap,
-      //     sharedTextures.envCubeTexture
-      //   )
     },
     {
       path: ModelPaths.HW4_BALL,
       name: 'ball',
-      format: 'gltf',
-      vertShaderPath: ShaderPaths.HW4_KULLA_CONTY_VERTEX,
-      fragShaderPath: ShaderPaths.HW4_KULLA_CONTY_FRAGMENT,
       transforms: createXYTranslationTransforms(
         1,
         ROUGHNESS_LEVELS.length,
@@ -120,28 +102,6 @@ export const BALL_SCENE_CONFIG: BallSceneConfig = {
         [BALL_ROTATION_X, BALL_ROTATION_Y, BALL_ROTATION_Z],
         [BALL_SCALE_X, BALL_SCALE_Y, BALL_SCALE_Z]
       )
-      // material: (
-      //   funcName: string,
-      //   rendererName: string,
-      //   metallic: number, // 金属度 0~1
-      //   roughness: number, // 粗糙度 0~1
-      //   sharedTextures: SharedTextures
-      // ) =>
-      //   new KullaContyMaterial(
-      //     `${funcName} KullaContyMaterial<${rendererName}>`,
-      //     sharedTextures.albedoMap,
-      //     metallic,
-      //     roughness,
-      //     sharedTextures.brdfLutMap,
-      //     sharedTextures.eavgLutMap,
-      //     sharedTextures.envCubeTexture
-      //   )
-    }
-  ],
-  lightConfigs: [
-    {
-      id: 'HW4 Light',
-      light: hw4Light
     }
   ],
   lutPaths: {
@@ -150,7 +110,7 @@ export const BALL_SCENE_CONFIG: BallSceneConfig = {
     BALL_GGX_Eavg_LUT: LUT_PATHS.BALL_GGX_Eavg_LUT
   },
   envCubeMapImagesConfig: CORNELL_BOX_CUBEMAP
-}
+} as const
 
 // ==================== helper ====================
 /** 为在 XY 平面上的多个物体准备的偏移矩阵集合 */

@@ -15,13 +15,13 @@
 
 ## 这是什么 (Overview)
 
-本项目是 GAMES202(GAMES 系列 · 闫令琪《现代计算机图形学入门:实时高质量渲染》)课程作业的重构版。原始作业保留在 `src/scenes/games202/`,在此基础上重构出一套可复用的最小渲染引擎 (engine),并扩展了一条完整的 GPU FFT 海洋 (FFT Ocean) 渲染管线。
+本项目是 GAMES202(GAMES 系列 · 闫令琪《现代计算机图形学入门:实时高质量渲染》)课程作业的重构版。重构后的作业位于 `src/scenes/games202/`,在此基础上重构出一套可复用的最小渲染引擎 (engine),并扩展了一条完整的 GPU FFT 海洋 (FFT Ocean) 渲染管线。
 
 目标:从"能跑通作业"过渡到"引擎 (engine) + 场景 (scene)"分层、可维护、可扩展的工程结构。
 
 ## 技术亮点 (Highlights)
 
-- **自研最小渲染引擎**:Engine / RenderPass / BaseRenderer / Mesh / Material / Shader 分层抽象,主循环驱动多 pass 渲染。
+- **自研最小渲染引擎**:Engine 负责场景与帧循环，Renderer 按场景安装的 RenderPipeline 执行各个 Pass，WebGL1Backend 提交绘制。
 - **GPU FFT 海洋全链路**:JONSWAP 频谱 (spectrum) → 实时频谱 (realtime spectrum) `h(k,t)` → GPU Stockham IFFT → packed assembly → 4 层 cascade → PBR 着色(Fresnel / Cook-Torrance / 次表面散射 (SSS) / 基于图像的光照 (IBL) / 雾 (fog) / 泡沫 (foam))。
 - **GAMES202 作业重构**:实时阴影 (shadow)、预计算辐射传输 (PRT)、屏幕空间反射 (SSR)、Kulla-Conty 多次散射 BRDF。
 - **离线工具链(内置外部框架)**:`lut-gen`(Kulla-Conty BRDF LUT 生成)与 `prt`(Nori 2 球谐 (SH) 预计算)为外部教学框架,内置仅为方便使用。
@@ -42,7 +42,7 @@
 ```bash
 npm install
 npm run dev        # 本地开发 (Vite)
-npm run build      # 生产构建(自动复制 shader:copy-shaders.sh)
+npm run build      # 生产构建，Vite 插件同时复制着色器资源
 npm run type-check # TypeScript 类型检查
 npm run test       # 单元测试 (Vitest)
 npm run test:e2e   # 浏览器端到端 (Playwright)
@@ -60,29 +60,16 @@ npm run test:e2e   # 浏览器端到端 (Playwright)
 
 ## 架构总览 (Architecture)
 
-一帧画面的数据流:
+以 Games202 或 FFT 海面的一帧为例，入口通过 Engine 安装场景、相机和 Pass 列表。FLIP 页面使用自己的求解时钟，调用同一个 Renderer。
 
 ```text
-Engine
-  └─ FrameClock.tick()
-     └─ updaters.update()
-        └─ WebGLRenderer.render(frameContext)
-           └─ RenderPass.execute()
-              └─ BaseRenderer.draw()
-                 ├─ Mesh.bind()
-                 ├─ Material.applyUniforms()
-                 └─ gl.drawElements()
+Engine 的 requestAnimationFrame 回调
+  └─ Engine.render(frame) → Renderer.render(view)
+       ├─ RenderListBuilder.build(view)
+       └─ RenderPipeline.execute(context)
+            └─ 各 RenderPass.execute(context)
+                 └─ WebGL1Backend 提交绘制
 ```
-
-| 抽象 (abstraction) | 职责                                                          |
-| ------------------ | ------------------------------------------------------------- |
-| `Engine`           | WebGL 上下文、相机、控制器、GUI、性能监控、FrameClock、主循环 |
-| `WebGLRenderer`    | 按顺序执行各 RenderPass                                       |
-| `RenderPass`       | 一帧中的一个阶段(forward / shadow / fft / overlay)            |
-| `BaseRenderer`     | 把一个 Mesh + Material + Shader 画出来                        |
-| `Mesh`             | 几何数据与 VBO / IBO                                          |
-| `Material`         | uniforms 与 textures                                          |
-| `Shader`           | 编译、链接、缓存 attribute / uniform location                 |
 
 FFT 海洋管线的端到端细节见 [docs/fft-ocean-pipeline.md](docs/fft-ocean-pipeline.md)。
 
@@ -90,15 +77,17 @@ FFT 海洋管线的端到端细节见 [docs/fft-ocean-pipeline.md](docs/fft-ocea
 
 | 场景             | 内容                                |
 | ---------------- | ----------------------------------- |
-| `games202/hw1`   | 实时阴影 (Shadow Map → PCSS)        |
+| `games202/hw1`   | 实时阴影（深度贴图与硬阴影）        |
 | `games202/hw2`   | 预计算辐射传输 (PRT),球谐 (SH) 光照 |
-| `games202/hw3`   | 屏幕空间反射 (SSR),cave / cube 场景 |
+| `games202/hw3`   | Cave 场景与屏幕空间光照 |
 | `games202/hw4`   | Kulla-Conty 多次散射 BRDF + IBL     |
 | `water/fftOcean` | 多层级 cascade FFT 海洋             |
 | `environment`    | 天空盒 (skybox) / 背景              |
-| `axes`           | 调试用坐标轴                        |
+| `particles`      | FLIP 溃坝与粒子显示                  |
 
-`src/` 关键模块:`engine.ts`(引擎入口)、`renderers/`(pass 与 renderer)、`simulation/ocean/`(频谱与 IFFT)、`shaders/`、`materials/`、`scenes/`。
+主页使用 `?scene=games202` 打开作业菜单。三个海面入口分别是 `?scene=ocean`（开阔海面）、`?scene=ocean-swell`（低日照涌浪）和 `?scene=ocean-navy`（深蓝风浪）。
+
+渲染器和 Pass 位于 `src/rendering/`，海洋与 FLIP 求解代码分别位于 `src/simulation/ocean/` 和 `src/simulation/flip/`。
 
 ## 目录结构 (Project Structure)
 
@@ -124,7 +113,7 @@ prt/        PRT 球谐预计算(Nori 2,外部框架,C++)
 
 - [src/simulation/ocean/fft/postmortem-fft-axis-misalignment.md](src/simulation/ocean/fft/postmortem-fft-axis-misalignment.md) — FFT 纹理轴 / 世界轴错位
 
-模块级 README:`src/renderers/` · `src/objects/` · `src/shaders/` · `src/lights/visualizers/`
+当前着色器入口见 [Shaders](src/shaders/README.md)。
 
 ## 开发约定 (Conventions)
 

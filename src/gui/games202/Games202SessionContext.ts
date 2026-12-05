@@ -4,7 +4,7 @@ import type { Engine } from '@/engine'
 export interface Games202SessionContext {
   readonly engine: Pick<
     Engine,
-    | 'assertLegacyMode'
+    | 'assertSessionClosed'
     | 'enterRenderMode'
     | 'setScene'
     | 'clearScene'

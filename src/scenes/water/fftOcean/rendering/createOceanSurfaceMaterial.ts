@@ -7,39 +7,7 @@ import type { FFTOceanMaterialConfig } from '@/materials/water/types/FFTOceanMat
 import type { OceanSurfaceInputs } from './OceanSurfaceInputs'
 
 /** 这里只接收数值外观配置；纹理通过单独的逻辑资源输入提供。 */
-export type OceanSurfaceConfig = Pick<
-  FFTOceanMaterialConfig,
-  | 'useEnvironmentMap'
-  | 'useFoam'
-  | 'useFog'
-  | 'refractiveIndex'
-  | 'ambientColor'
-  | 'roughness'
-  | 'foamRoughness'
-  | 'wavePeakScatterStrength'
-  | 'scatterStrength'
-  | 'scatterShadowStrength'
-  | 'ambientDensity'
-  | 'scatterColor'
-  | 'scatterPeakColor'
-  | 'shadowIntensity'
-  | 'heightStrength'
-  | 'envirLightStrength'
-  | 'normalStrength'
-  | 'shortWaveGeometryStrength'
-  | 'longWaveHeightStrength'
-  | 'localEmeraldStrength'
-  | 'shortWaveNormalStrength'
-  | 'displaceDepthAttenuation'
-  | 'varMaskRange'
-  | 'varMaskPower'
-  | 'varMaskTexScale'
-  | 'foamUVScale'
-  | 'foamColor'
-  | 'fogColor'
-  | 'fogDensity'
-  | 'fogPower'
->
+export type OceanSurfaceConfig = FFTOceanMaterialConfig
 
 /**
  * 为现有四层海面 GLSL 创建新 Material，调用者取得材质的释放责任。

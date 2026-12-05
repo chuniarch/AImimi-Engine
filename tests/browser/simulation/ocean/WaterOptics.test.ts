@@ -403,6 +403,7 @@ describe('FFT water optics real WebGL1', () => {
       scalar('uRoughness', roughness)
       scalar('uSlopeVarianceStrength', varianceStrength)
       scalar('uNormalStrength', 1)
+      scalar('uLongWaveHeightStrength', 1)
       scalar('uShortWaveNormalStrength', shortWaveNormalStrength)
       integer(
         'uUseCompleteDerivatives',

@@ -1,6 +1,5 @@
 import { loadGLTF } from '@/loaders/loadGLTF'
 import type { GLTFMeshData } from '@/loaders/types/GLTFMeshData'
-import { hw3GbufferPassLight as sun } from '@/lights/directionalLight/_presets/hw3Lights'
 import { isPowerOf2 } from '@/math/isPowerOf2'
 import {
   createGBufferShaderModule,
@@ -24,7 +23,7 @@ import { PerspectiveCamera } from '@/rendering/scene/cameras/PerspectiveCamera'
 import { DirectionalLight } from '@/rendering/scene/lights/DirectionalLight'
 import { createPackedDepthShaderModule } from '@/rendering/shadows/createPackedDepthShaderModule'
 import { DirectionalLightShadow } from '@/rendering/shadows/DirectionalLightShadow'
-import { CAVE_SCENE_CONFIG_GBUFFER } from './_config/caveSceneConfig'
+import { CAVE_SCENE_CONFIG_GBUFFER, caveSun as sun } from './_config/caveSceneConfig'
 
 const storage = { format: 'rgba', type: 'uint8' } as const
 
@@ -128,7 +127,7 @@ function addCave(
 export async function createHW3Scene(signal: AbortSignal) {
   signal.throwIfAborted()
   const { cameraConfig, modelConfigs } = CAVE_SCENE_CONFIG_GBUFFER
-  const model = modelConfigs[0]!
+  const model = modelConfigs[0]
   const parts = await loadGLTF(model.path, model.name)
   signal.throwIfAborted()
   if (!parts.length) throw new Error('Cave has no mesh parts')

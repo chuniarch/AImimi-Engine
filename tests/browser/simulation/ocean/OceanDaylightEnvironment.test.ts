@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import {
-  createOceanDaylightCubemap,
-  sampleOceanDaylightRadiance
-} from '@/scenes/water/fftOcean/createOceanDaylightEnvironment'
+import { createOceanSkyFaces, sampleOceanDaylightRadiance } from '@/scenes/water/fftOcean/oceanSky'
+import { CubeTexture } from '@/rendering/resources/CubeTexture'
+import { WebGL1TextureManager } from '@/rendering/backend/webgl1/WebGL1TextureManager'
+import { WebGL1ResourceGeneration } from '@/rendering/backend/webgl1/WebGL1ResourceGeneration'
+import { detectWebGL1Capabilities } from '@/rendering/backend/webgl1/WebGL1Capabilities'
 
 /**
  * 蓝天的颜色设计由截图审阅；这里验证同一环境用于天空与 IBL 时不可破坏的数值和 GPU 契约。
@@ -11,11 +12,33 @@ import {
  */
 describe('Ocean daylight environment real WebGL1', () => {
   let gl: WebGLRenderingContext
+  let textures: WebGL1TextureManager
+
+  function skyTexture(resolution: number, config?: Parameters<typeof createOceanSkyFaces>[1]) {
+    const cube = new CubeTexture({
+      label: 'test/ocean/daylight',
+      storage: { format: 'rgba', type: 'float32' },
+      colorSpace: 'linear',
+      sampler: { minFilter: 'linear', magFilter: 'linear' },
+      source: { kind: 'data', faces: createOceanSkyFaces(resolution, config) }
+    })
+    return { cube, handle: textures.get(cube).handle }
+  }
 
   beforeAll(() => {
     const context = document.createElement('canvas').getContext('webgl')
     if (context === null) throw new Error('WebGL1 required')
     gl = context
+    textures = new WebGL1TextureManager(
+      gl,
+      detectWebGL1Capabilities(gl),
+      new WebGL1ResourceGeneration(gl),
+      {
+        invalidateState: () => undefined,
+        assertAvailable: () => undefined,
+        beforeDelete: () => undefined
+      }
+    )
     for (const name of [
       'OES_texture_float',
       'OES_texture_float_linear',
@@ -25,7 +48,10 @@ describe('Ocean daylight environment real WebGL1', () => {
     }
   })
 
-  afterAll(() => gl?.getExtension('WEBGL_lose_context')?.loseContext())
+  afterAll(() => {
+    textures?.dispose()
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  })
 
   /** 天空只依赖方向；相同射线的不同长度不能改变天空颜色或导致 cubemap 接缝。 */
   it('方向采样确定且与向量长度无关', () => {
@@ -59,7 +85,7 @@ describe('Ocean daylight environment real WebGL1', () => {
   })
 
   it('把所选天气的 HDR 数据上传到 GPU', () => {
-    const cube = createOceanDaylightCubemap(gl, 8, uniformSky)
+    const { cube, handle } = skyTexture(8, uniformSky)
     const framebuffer = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     try {
@@ -68,7 +94,7 @@ describe('Ocean daylight environment real WebGL1', () => {
           gl.FRAMEBUFFER,
           gl.COLOR_ATTACHMENT0,
           gl.TEXTURE_CUBE_MAP_POSITIVE_X + face,
-          cube,
+          handle,
           0
         )
         expect(gl.checkFramebufferStatus(gl.FRAMEBUFFER)).toBe(gl.FRAMEBUFFER_COMPLETE)
@@ -79,7 +105,7 @@ describe('Ocean daylight environment real WebGL1', () => {
     } finally {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.deleteFramebuffer(framebuffer)
-      gl.deleteTexture(cube)
+      cube.dispose()
     }
   })
 
@@ -107,7 +133,7 @@ describe('Ocean daylight environment real WebGL1', () => {
 
   /** 本场景只构造 POT 静态环境，不能用无效尺寸发布半成品。 */
   it.each([0, -1, 3, NaN, Infinity])('拒绝非法 cubemap 尺寸 %s', (resolution) => {
-    expect(() => createOceanDaylightCubemap(gl, resolution)).toThrow(RangeError)
+    expect(() => createOceanSkyFaces(resolution)).toThrow(RangeError)
   })
 
   /**
@@ -119,7 +145,7 @@ describe('Ocean daylight environment real WebGL1', () => {
     const external = gl.createTexture()
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, external)
-    const cube = createOceanDaylightCubemap(gl, 8)
+    const { cube, handle } = skyTexture(8)
     expect(gl.getParameter(gl.ACTIVE_TEXTURE)).toBe(gl.TEXTURE1)
     expect(gl.getParameter(gl.TEXTURE_BINDING_CUBE_MAP)).toBe(external)
     const framebuffer = gl.createFramebuffer()
@@ -140,7 +166,7 @@ describe('Ocean daylight environment real WebGL1', () => {
           gl.FRAMEBUFFER,
           gl.COLOR_ATTACHMENT0,
           gl.TEXTURE_CUBE_MAP_POSITIVE_X + face,
-          cube,
+          handle,
           0
         )
         expect(gl.checkFramebufferStatus(gl.FRAMEBUFFER)).toBe(gl.FRAMEBUFFER_COMPLETE)
@@ -154,7 +180,7 @@ describe('Ocean daylight environment real WebGL1', () => {
     } finally {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.deleteFramebuffer(framebuffer)
-      gl.deleteTexture(cube)
+      cube.dispose()
       gl.deleteTexture(external)
     }
   })

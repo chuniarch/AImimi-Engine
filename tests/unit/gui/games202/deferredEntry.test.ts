@@ -27,7 +27,7 @@ vi.mock('@/scenes/games202/hw2/loadHW2Scene', () => ({ loadHW2Scene: ports.hw2 }
 vi.mock('@/scenes/games202/hw3/cave/loadHW3BackendScene', () => ({
   loadHW3BackendScene: ports.hw3
 }))
-vi.mock('@/scenes/games202/hw4/loadHW4Scene', () => ({ loadHW4Scene: vi.fn() }))
+vi.mock('@/scenes/games202/hw4/loadHW4BackendScene', () => ({ loadHW4BackendScene: vi.fn() }))
 vi.mock('@/logging/Logger', () => ({ logger: { error: ports.error } }))
 
 /** Fake 面板保存已注册回调，测试真正入口对这些回调作出的响应。 */
@@ -56,7 +56,7 @@ function fixture() {
     enterRenderMode: vi.fn(async () => {
       events.push('enter')
     }),
-    assertLegacyMode: vi.fn(),
+    assertSessionClosed: vi.fn(),
     clearScene: vi.fn(),
     setScene: vi.fn(),
     onLoopFailure: () => () => undefined,

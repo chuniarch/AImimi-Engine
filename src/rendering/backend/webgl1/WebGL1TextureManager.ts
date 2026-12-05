@@ -2,7 +2,6 @@ import { RenderTexture } from '@/rendering/resources/RenderTexture'
 import { UnsupportedRenderFeatureError } from '@/rendering/core/errors'
 import type { TextureSamplingBinding } from '@/rendering/resources/TextureSamplingBinding'
 import type { TextureResource } from '@/rendering/resources/TextureResource'
-import { createTextureSamplingBinding } from '@/rendering/resources/TextureSamplingBinding'
 import type { TextureSamplerDescriptor } from '@/rendering/resources/textureTypes'
 import {
   CleanupFailureError,
@@ -48,7 +47,6 @@ interface Entry {
   unsubscribe: () => void
   dependencyReleased: boolean
   sampler: Readonly<TextureSamplerDescriptor> | null
-  samplerExternallyMutable: boolean
 }
 
 /**
@@ -109,20 +107,6 @@ export class WebGL1TextureManager {
     }
   }
 
-  /** Legacy GL access can change sampler parameters without going through this manager. */
-  invalidateSamplerCache(): void {
-    for (const entry of this.entries.values()) entry.sampler = null
-  }
-
-  /** An escaped handle stays uncached for its lifetime, including subsequent legacy uses. */
-  borrowForLegacySampling(texture: TextureResource): WebGLTexture {
-    const record = this.sample(createTextureSamplingBinding(texture))
-    const entry = this.entries.get(texture)!
-    entry.samplerExternallyMutable = true
-    entry.sampler = null
-    return record.handle
-  }
-
   /**
    * Cache parameters on the concrete storage, never on a texture unit or binding wrapper.
    * A hit skips sampler mutation and its GL queries; all preflight/lifecycle guards remain.
@@ -136,7 +120,6 @@ export class WebGL1TextureManager {
     const sampler = binding.sampler
     const previous = entry.sampler
     if (
-      !entry.samplerExternallyMutable &&
       previous !== null &&
       previous.wrapS === sampler.wrapS &&
       previous.wrapT === sampler.wrapT &&
@@ -157,7 +140,7 @@ export class WebGL1TextureManager {
         )
       })
       this.assertRecordUsable(record)
-      if (!entry.samplerExternallyMutable) entry.sampler = Object.freeze({ ...sampler })
+      entry.sampler = Object.freeze({ ...sampler })
       return record
     } finally {
       this.hooks.invalidateState()
@@ -222,8 +205,7 @@ export class WebGL1TextureManager {
       record: null,
       unsubscribe: () => {},
       dependencyReleased: false,
-      sampler: null,
-      samplerExternallyMutable: false
+      sampler: null
     }
     this.entries.set(texture, entry)
     const gl = this.gl

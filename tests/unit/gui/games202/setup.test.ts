@@ -62,7 +62,7 @@ describe('Games202 GUI wiring', () => {
 
   function testEngine() {
     return {
-      assertLegacyMode: vi.fn(),
+      assertSessionClosed: vi.fn(),
       enterRenderMode: vi.fn(async () => undefined),
       setScene: vi.fn(),
       clearScene: vi.fn(),
@@ -239,7 +239,7 @@ describe('Games202 GUI wiring', () => {
 
     const engine = {
       ...testEngine(),
-      assertLegacyMode: () => {
+      assertSessionClosed: () => {
         events.push('gate')
       },
       enterRenderMode: async () => {
@@ -296,7 +296,7 @@ describe('Games202 GUI wiring', () => {
   it('HW2 退出失败显示错误，并阻止 HW3 启动', async () => {
     const gui = guiFixture()
     const gate = vi.fn()
-    const ctx = { engine: { ...testEngine(), assertLegacyMode: gate }, canvas }
+    const ctx = { engine: { ...testEngine(), assertSessionClosed: gate }, canvas }
 
     ports.hw1.mockResolvedValue(() => undefined)
 

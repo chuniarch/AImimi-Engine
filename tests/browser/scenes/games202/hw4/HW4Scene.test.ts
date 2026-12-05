@@ -1,12 +1,10 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { page } from 'vitest/browser'
-import { Vector3 } from 'three'
 import { Engine } from '@/engine'
-import { FrameClock } from '@/renderers/FrameClock'
+import { readReferenceFrame } from '../../fixtures/readReferenceFrame'
 import { Mesh } from '@/rendering/scene/Mesh'
 import { DataTexture2D } from '@/rendering/resources/Texture2D'
 import { createHW4Scene } from '@/scenes/games202/hw4/createHW4Scene'
-import { loadHW4Scene } from '@/scenes/games202/hw4/loadHW4Scene'
 
 const width = 1280
 const height = 720
@@ -72,36 +70,55 @@ it('matches legacy rendering for all ten real ball models at the front and orbit
   document.body.append(canvas)
   const engine = Engine.create(canvas, { pixelRatio: () => 1 })
   const gl = canvas.getContext('webgl')!
-  const clock = new FrameClock(gl)
-  let closeLegacy: (() => void) | undefined
   onTestFinished(() => {
-    closeLegacy?.()
     engine.dispose()
     gl.getExtension('WEBGL_lose_context')?.loseContext()
     canvas.remove()
-    document.getElementById('performance-monitor')?.remove()
-  })
-  await engine.loadScene(async (ctx) => {
-    closeLegacy = await loadHW4Scene(ctx)
   })
   expect([gl.drawingBufferWidth, gl.drawingBufferHeight]).toEqual([width, height])
-  const poses = [0, 0.2].map((yaw) => {
-    const position: [number, number, number] = [30 + 80 * Math.sin(yaw), 0, 80 * Math.cos(yaw)]
-    engine.camera.position.set(...position)
-    engine.camera.lookAt(30, 0, 0)
-    engine.camera.updateMatrixWorld()
-    const centers = [0, -15].map((y) =>
-      [0, 15, 30, 45, 60].map((x) => {
-        const p = new Vector3(x, y + 2.8, 0).project(engine.camera)
-        return [Math.round(((p.x + 1) * width) / 2), Math.round(((p.y + 1) * height) / 2)] as const
-      })
-    )
-    engine.legacyRenderer.render(clock.tick())
-    return { yaw, position, centers, old: readFrame(gl) }
-  })
-  closeLegacy!()
-  closeLegacy = undefined
-  engine.legacyRenderer.clearRenderPasses()
+  // Centers of each ball projected by the two reference cameras.
+  const referenceCenters = [
+    [
+      [
+        [350, 387],
+        [495, 387],
+        [640, 387],
+        [785, 387],
+        [930, 387]
+      ],
+      [
+        [350, 242],
+        [495, 242],
+        [640, 242],
+        [785, 242],
+        [930, 242]
+      ]
+    ],
+    [
+      [
+        [376, 385],
+        [503, 386],
+        [640, 387],
+        [787, 388],
+        [947, 389]
+      ],
+      [
+        [376, 250],
+        [503, 246],
+        [640, 242],
+        [787, 238],
+        [947, 233]
+      ]
+    ]
+  ] as const
+  const poses = await Promise.all(
+    [0, 0.2].map(async (yaw, i) => ({
+      yaw,
+      position: [30 + 80 * Math.sin(yaw), 0, 80 * Math.cos(yaw)] as const,
+      centers: referenceCenters[i]!,
+      old: await readReferenceFrame('hw4-' + yaw, width, height)
+    }))
+  )
   await engine.enterRenderMode()
   const setup = await createHW4Scene(new AbortController().signal)
   engine.setScene(setup)

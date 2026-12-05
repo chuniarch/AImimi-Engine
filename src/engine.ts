@@ -1,14 +1,8 @@
-import { PerspectiveCamera as LegacyPerspectiveCamera } from 'three'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-
-import { getCapabilities, initCapabilities } from '@/_config/glCapabilities'
-import type { Updatable } from '@/animators/types/Updatable'
 import { EngineSceneSlot } from '@/engine/EngineSceneSlot'
 import type { SceneBinding, SceneCleanupFailure } from '@/engine/EngineSceneSlot'
 import type { SceneSetup } from '@/engine/SceneSetup'
 import { EngineOperationError } from '@/errors/EngineError/EngineOperationError'
 import { SceneHandoffError } from '@/errors/EngineError/SceneHandoffError'
-import { WebGLExtensionError } from '@/errors/EngineError/WebGLError/WebGLExtensionError'
 import { WebGLNotSupportedError } from '@/errors/EngineError/WebGLError/WebGLNotSupportedError'
 import { PerformanceMonitor } from '@/monitors/PerformanceMonitor'
 import { Renderer } from '@/rendering/Renderer'
@@ -23,10 +17,6 @@ import { Scene } from '@/rendering/scene/Scene'
 import type { SceneNode } from '@/rendering/scene/SceneNode'
 import { Camera } from '@/rendering/scene/cameras/Camera'
 import { PerspectiveCamera } from '@/rendering/scene/cameras/PerspectiveCamera'
-import { FrameClock } from '@/renderers/FrameClock'
-import { WebGLRenderer } from '@/renderers/WebGLRenderer'
-import { loadAxes } from '@/scenes/axes/loadAxes'
-import type { SceneContext } from '@/scenes/types/SceneContext'
 import type { SceneLoader } from '@/types/engine'
 import { getClampedDPR } from '@/utils/platform'
 
@@ -47,12 +37,6 @@ export interface EngineFailure {
 /** 帧循环因失败停止时的通知；收到时调度已经停止，failure 就是 lastFailure 记下的那一次。 */
 export type EngineLoopFailureListener = (failure: EngineFailure) => void
 
-/**
- * 进入新模式前读空旧路径 GL 错误的预算，含确认结束的那一次 NO_ERROR 读取。
- * 与后端 WebGL1ProgramManager.checkError 的 32 次一致：这是防御性上限，不是 WebGL 规定的错误数量。
- */
-const LEGACY_GL_ERROR_READ_BUDGET = 32
-
 /** 新渲染会话可选的后端种类；本批只有 WebGL1，WebGPU 以后加在这里。 */
 export type RenderSessionKind = 'webgl1'
 
@@ -62,15 +46,7 @@ interface DrawingBufferSize {
   readonly height: number
 }
 
-/**
- * 一个新渲染模式的设备会话；Renderer 拥有当前 Pipeline 和 Backend 的释放责任。
- *
- * @remarks
- * [DESIGN-WEIGHT:3][engine-session-canvas]
- * 会话记下自己绑定的 canvas 和读取 drawing buffer 尺寸的办法。
- * 会话路径（相机宽高比、帧快照尺寸、resize）只经由这里取值，
- * 不直接读 Engine 构造时的 canvas/gl；那两个只属于旧路径。
- */
+/** Renderer owns the pipeline and the backend for this scene session. */
 interface RenderSession {
   readonly kind: RenderSessionKind
   readonly canvas: HTMLCanvasElement
@@ -114,23 +90,13 @@ interface ViewportRequest {
   readonly ratio: number
 }
 
-/**
- * 装配渲染链、拥有当前 Scene，并调度浏览器帧；不实现具体 draw。
- *
- * @remarks
- * [DESIGN-WEIGHT:3][engine-exclusive-render-mode]
- * 新模式: Engine → Renderer → RenderPipeline（场景交出的 Pass）→ WebGL1Backend。
- * legacy: 旧 Updatable → OrbitControls → legacyRenderer。
- * 同一帧只选其中一条；enterRenderMode 打开会话后即不走旧链，
- * 新模式 lost/退出失败时也不能退回旧链。
- */
+/** Owns the active scene and schedules its render pipeline on the browser frame clock. */
 export class Engine {
   private readonly canvas: HTMLCanvasElement
   private readonly gl: WebGLRenderingContext
-  public readonly camera: LegacyPerspectiveCamera
-  private readonly cameraControls: OrbitControls
-  private readonly frameClock: FrameClock
-  public readonly legacyRenderer: WebGLRenderer
+  private readonly startTime = performance.now()
+  private lastFrameSeconds = 0
+  private nextFrameNumber = 0
   private readonly perfMonitor: PerformanceMonitor
   private readonly debugDrawErrors: boolean
   private readonly pixelRatio?: (viewportWidth: number) => number
@@ -149,13 +115,10 @@ export class Engine {
 
   private pipelineCleanupFailureValue: PipelineCleanupFailure | null = null
 
-  /** 最近一次 enterRenderMode 从旧路径读空的 GL 错误码；没有读（context 已失效）时为 null。 */
-  private legacyGLErrorsValue: readonly number[] | null = null
-
   /** 帧循环因失败停止时要通知的 UI；Engine 不 import GUI，只认这个函数签名。 */
   private readonly loopFailureListeners = new Set<EngineLoopFailureListener>()
 
-  /** CPU Scene 已摘除，但设备可能尚未释放；此时仍不能恢复 legacy。 */
+  /** Cleanup may fail after detaching the scene and must be retried before opening another session. */
   private closing = false
   private state: 'active' | 'closing' | 'disposed' = 'active'
   private transitioning = false
@@ -165,22 +128,11 @@ export class Engine {
   private rafId: number | null = null
   private failureValue: EngineFailure | null = null
 
-  private updaters: Updatable[] = []
   private viewportRequest: ViewportRequest
   private appliedPixelRatio: number
   private resizePending = false
-  private legacyContextInvalid = false
-  private controlsDisposed = false
-  private initialized = false
-  private initializing = false
 
-  /**
-   * 同步创建旧平台入口；新 Backend 延迟到 enterRenderMode。
-   *
-   * @remarks
-   * getContext 的属性只在第一次创建 context 时生效，必须与新 Backend 保持一致。
-   * 本批保留旧入口原有扩展要求；新 Backend 仍独立探测自己的 per-context 能力。
-   */
+  /** The backend reuses this WebGL context when opening a render session. */
   static create(canvas: HTMLCanvasElement, options: EngineOptions = {}): Engine {
     const viewport = Engine.readViewport(options.pixelRatio)
     canvas.width = Math.max(1, Math.floor(viewport.width * viewport.ratio))
@@ -191,30 +143,10 @@ export class Engine {
     const gl = canvas.getContext('webgl', { alpha: false, depth: true })
     if (gl === null) throw new WebGLNotSupportedError()
     gl.drawingBufferColorSpace = 'srgb'
-    initCapabilities(gl)
-    const caps = getCapabilities()
-    if (!caps.elementIndexUint) throw new WebGLExtensionError('OES_element_index_uint')
-    if (!caps.floatLinearFilter) throw new WebGLExtensionError('OES_texture_float_linear')
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
-
-    const camera = new LegacyPerspectiveCamera(50, canvas.width / canvas.height, 0.1, 2000)
-    camera.position.set(0, 0, 100)
-    const controls = new OrbitControls(camera, canvas)
-    controls.minDistance = 0.1
-    controls.maxDistance = 1000
-    controls.zoomSpeed = 1
-    controls.rotateSpeed = 0.3
-    controls.panSpeed = 0.8
-    controls.target.set(0, 0, 0)
-    controls.update()
 
     return new Engine(
       canvas,
       gl,
-      camera,
-      controls,
-      new FrameClock(gl),
-      new WebGLRenderer(gl, camera),
       new PerformanceMonitor(gl),
       viewport,
       options.debugDrawErrors === true,
@@ -226,10 +158,6 @@ export class Engine {
   private constructor(
     canvas: HTMLCanvasElement,
     gl: WebGLRenderingContext,
-    camera: LegacyPerspectiveCamera,
-    cameraControls: OrbitControls,
-    frameClock: FrameClock,
-    legacyRenderer: WebGLRenderer,
     perfMonitor: PerformanceMonitor,
     viewport: ViewportRequest,
     debugDrawErrors: boolean,
@@ -237,10 +165,6 @@ export class Engine {
   ) {
     this.canvas = canvas
     this.gl = gl
-    this.camera = camera
-    this.cameraControls = cameraControls
-    this.frameClock = frameClock
-    this.legacyRenderer = legacyRenderer
     this.perfMonitor = perfMonitor
     this.debugDrawErrors = debugDrawErrors
     this.pixelRatio = pixelRatio
@@ -282,19 +206,8 @@ export class Engine {
   }
 
   /**
-   * 最近一次 enterRenderMode 前从旧路径读空的 GL 错误码，按读出顺序，冻结。
-   * 空数组表示读过、没有残留；null 表示这次没有读（context 已丢失或旧资源已失效），或者还没进入过。
-   * 读满预算仍没读空、拒绝进入时，是读到的那些码。
-   * 读出顺序不是错误发生的顺序，WebGL 不保证这一点。
-   */
-  get legacyGLErrorsAtLastEntry(): readonly number[] | null {
-    return this.legacyGLErrorsValue
-  }
-
-  /**
-   * 订阅「帧循环因失败停止」：rAF 帧里的非 context-loss 错误、会停止循环的 resize 失败、
-   * 旧路径的 context 丢失。新模式 context 丢失时保留帧链、等浏览器恢复的那条路不通知（循环没停）。
-   *
+   * 订阅「帧循环因失败停止」：rAF 帧里的非 context-loss 错误、会停止循环的 resize 失败。
+   * Context loss during an active session is handled by its backend.
    * @remarks
    * [DESIGN-WEIGHT:3][engine-loop-failure-notice]
    * 这些失败发生在 rAF 回调和 DOM 事件里，没有调用者能接住异常；只记进 lastFailure 的话，
@@ -322,10 +235,8 @@ export class Engine {
    * 也不打乱 Controller 的「最新请求获胜」时序。
    * 返回 Promise 是给只能异步创建的后端（WebGPU 申请 adapter/device）留的形状；
    * WebGL1 在本次调用内同步建好，返回时 Promise 已经完成。
-   * 失败一律以 rejection 报告；会话没建成，Engine 状态不变，旧路径照常可用。
+   * 设备创建失败时会话保持关闭，可以重试。
    * 会话已经打开时直接完成，不新建第二个会话。
-   * 建会话之前先读空旧路径留在共享 context 上的 GL 错误（drainLegacyGLErrors）；
-   * 读满预算仍没读空时拒绝进入。
    */
   // TODO(engine-async-session-open): 接入异步后端时，await 期间要有「打开中」状态：
   // 拒绝 setScene、处理期间到来的 clearScene/dispose（创建完成后释放迟到的 Backend）。
@@ -340,12 +251,9 @@ export class Engine {
 
     this.transitioning = true
     try {
-      // 旧路径从不调用 getError，它留下的错误要在新 Backend 第一次预检之前读走。
-      this.drainLegacyGLErrors()
       // 构造失败时还没有任何东西写进 Engine，无需回滚。
       this.session = this.openSession(kind)
       this.installedPassNames = []
-      this.cameraControls.enabled = false
       // 尺寸在 setScene 里或下一帧同步，入口本身不触碰 drawing buffer。
       this.resizePending = true
     } finally {
@@ -422,66 +330,35 @@ export class Engine {
    *
    * @remarks
    * [DESIGN-WEIGHT:3][engine-render-mode-exit-barrier]
-   * 与 enterRenderMode 配对。没有打开会话时没有设备可释放，只重设旧路径的固定 GL 状态。
-   * 设备释放抛错时保留会话和 closing 标记；显式再次调用可重试。
-   * 释放成功后，还要建立旧路径依赖的固定 GL 状态，才能重新开放旧 loader。
-   * 删除 GPU 对象不会自动关闭背面剔除或恢复深度写入。
+   * 设备释放抛错时保留会话和 closing 标记，允许显式重试。
    */
   clearScene(): void {
     this.assertActive('clearScene')
     this.assertIdle('clearScene')
     this.transitioning = true
     this.closing = true
-    this.cameraControls.enabled = false
     try {
       this.sceneSlot.clearScene()
       this.session?.renderer.dispose()
-      /**
-       * [DESIGN-WEIGHT:3][engine-legacy-state-handoff]
-       * 旧场景依赖默认双面绘制，旧 Renderer 的 clear 又不主动恢复 depthMask。
-       * 在 Backend 完成释放后关闭剔除、开放深度写入；这不是全 GL 状态快照，
-       * 也不修改 surface scope 恢复 framebuffer/viewport 的既有职责。
-       * context 已失效时不发恢复命令，assertLegacyMode 仍会拒绝旧路径。
-       */
-      if (!this.legacyContextInvalid && !this.gl.isContextLost()) {
-        this.gl.disable(this.gl.CULL_FACE)
-        this.gl.depthMask(true)
-      }
       this.session = null
       this.installedPassNames = []
       this.closing = false
       this.resizePending = true
-      this.cameraControls.enabled = !this.legacyContextInvalid
     } finally {
       this.transitioning = false
     }
   }
 
-  /**
-   * 旧场景加载前先检查渲染会话是否已经关闭。仅清空 currentScene 仍可能留下待释放的 GPU 资源。
-   * context lost 后旧 GPU 对象没有重建，此时要求重新创建页面/完整旧资源，而非静默复用。
-   */
-  assertLegacyMode(): void {
-    this.assertActive('use legacy mode')
-    this.assertIdle('use legacy mode')
-    if (
-      this.session !== null ||
-      this.closing ||
-      this.legacyContextInvalid ||
-      this.gl.isContextLost()
-    ) {
-      throw new EngineOperationError(
-        'use legacy mode',
-        'device is owned by the render session or legacy resources are invalid'
-      )
+  /** A new root loader may run only after the previous session released its device. */
+  assertSessionClosed(): void {
+    this.assertActive('load scene')
+    this.assertIdle('load scene')
+    if (this.session !== null || this.closing || this.gl.isContextLost()) {
+      throw new EngineOperationError('load scene', 'render session or WebGL context is unavailable')
     }
   }
 
-  /**
-   * 新模式的 CPU 更新入口。
-   * 当前唯一的新模式场景 HW2 是静态 CPU 场景，没有逐帧系统；这里不驱动旧 Updatable/OrbitControls。
-   * 世界矩阵仍由 RenderListBuilder 在提取时按需更新，不能在此重复做 GPU 工作。
-   */
+  /** CPU update runs before drawing the same immutable snapshot. */
   update(_frame: FrameSnapshot): void {
     this.assertActive('update')
   }
@@ -516,45 +393,14 @@ export class Engine {
     this.rafId = null
   }
 
-  /** 旧更新器只属于 legacy 分支，不把旧相机/FrameContext 泄漏到新模式。 */
-  addUpdater(updater: Updatable): void {
-    this.assertActive('addUpdater')
-    if (!this.updaters.includes(updater)) this.updaters.push(updater)
-  }
-
-  /** 先摘除再通知，防止 dispose 回调再次找到同一个注册项。 */
-  removeUpdater(updater: Updatable): void {
-    this.assertActive('removeUpdater')
-    const index = this.updaters.indexOf(updater)
-    if (index < 0) return
-    this.updaters.splice(index, 1)
-    updater.dispose?.()
-  }
-
-  /**
-   * 旧坐标轴初始化仍有异步 GPU 工作；完成前拒绝模式交接和 Engine.dispose。
-   * 本批不为旧 loadAxes 虚构 AbortSignal 支持。
-   */
-  async init(): Promise<void> {
-    this.assertLegacyMode()
-    if (this.initialized) return
-    this.initializing = true
-    try {
-      await loadAxes(this.createSceneContext())
-      this.initialized = true
-    } finally {
-      this.initializing = false
-    }
-  }
-
   /**
    * 运行根场景入口。不能在整个 await 期间锁住 enterRenderMode/setScene：
    * HW2 的加载器在等待期间通过 ctx.engine 进入渲染模式并安装场景。
    * loader 自己负责异步取消/返回的清理函数；此处不猜测 Promise<unknown> 的含义。
    */
   async loadScene(loader: SceneLoader): Promise<void> {
-    this.assertLegacyMode()
-    await loader(this.createSceneContext())
+    this.assertSessionClosed()
+    await loader({ canvas: this.canvas, engine: this })
   }
 
   /**
@@ -562,10 +408,8 @@ export class Engine {
    *
    * @remarks
    * [DESIGN-WEIGHT:3][engine-dispose-order]
-   * 先关闭调度/监听，再释放 CPU 场景与新 Renderer，最后处理旧注册资源。
+   * 先停止调度与监听，再释放当前场景和设备。
    */
-  // TODO(legacy-engine-disposal): PerformanceMonitor 尚无 dispose，
-  // OverlayRenderPass.dispose 目前为空；这里不宣称已修复旧 UI/HUD 的全部释放责任。
   dispose(): void {
     if (this.state === 'disposed') return
     this.assertIdle('dispose')
@@ -577,76 +421,17 @@ export class Engine {
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored)
     // 关闭之后循环不会再跑，也就不会再有要通知的失败；先放掉对 UI 回调的引用。
     this.loopFailureListeners.clear()
-    this.cameraControls.enabled = false
+    this.perfMonitor.dispose()
 
     try {
-      if (!this.controlsDisposed) {
-        this.cameraControls.dispose()
-        this.controlsDisposed = true
-      }
       this.sceneSlot.dispose()
       this.session?.renderer.dispose()
       this.session = null
       this.installedPassNames = []
-      while (this.updaters.length > 0) {
-        this.updaters[0]!.dispose?.()
-        this.updaters.shift()
-      }
-      this.legacyRenderer.clearRenderPasses()
-      this.legacyRenderer.getOverlayRenderPass().dispose()
       this.state = 'disposed'
     } finally {
       this.transitioning = false
     }
-  }
-
-  /**
-   * 进入新模式前，读空旧路径留在共享 context 上的 GL 错误标志，结果写进 legacyGLErrorsAtLastEntry。
-   *
-   * @remarks
-   * [DESIGN-WEIGHT:3][engine-legacy-error-handoff]
-   * WebGL 的错误是 context 上的标志：谁调用 getError 就被谁读走，它不记得是哪段代码产生的。
-   * 旧路径从不调用 getError，它留下的标志会一直留着（浏览器实测：HW3 的帧留下 1282 INVALID_OPERATION）。
-   * WebGL1 会话和旧路径共用这个 context；新 Backend 第一次 draw 前做预检
-   * （WebGL1ProgramManager.checkError），读到这个标志，就把旧路径的错误算到自己的 program 头上，
-   * 整帧失败，帧循环停止，画面停在 HW3 的最后一帧。
-   * 所以交接时由 Engine 先读空。它和 clearScene 里交回旧路径的固定状态
-   * （engine-legacy-state-handoff）是对称的两次交接：离开新模式时整理旧路径要的状态，
-   * 进入新模式时清掉旧路径留下的错误。后端的预检不放宽：它只该看到自己这一代命令产生的错误。
-   *
-   * 预算 32 次，含确认结束的那一次 NO_ERROR，与后端 checkError 一致。WebGL 每种错误只有一个标志，
-   * 正常几次就读空；上限防的是驱动或测试替身一直返回非零时卡死在这个循环里。
-   * 读满仍没见到 NO_ERROR 就拒绝进入：新 Backend 的第一次预检反正会失败，不如在入口明确报出来。
-   *
-   * context 已丢失或旧资源已失效时不读：丢失期间 getError 只报告丢失本身，
-   * 丢失与恢复由新 Backend 自己处理；恢复后的 context 不带旧的错误标志。
-   *
-   * @throws EngineOperationError 读满预算仍没读空。
-   */
-  private drainLegacyGLErrors(): void {
-    if (this.legacyContextInvalid || this.gl.isContextLost()) {
-      this.legacyGLErrorsValue = null
-      return
-    }
-
-    const codes: number[] = []
-    for (let read = 0; read < LEGACY_GL_ERROR_READ_BUDGET; read += 1) {
-      const code = this.gl.getError()
-      if (code === this.gl.NO_ERROR) {
-        this.legacyGLErrorsValue = Object.freeze(codes)
-        return
-      }
-      codes.push(code)
-    }
-
-    this.legacyGLErrorsValue = Object.freeze(codes)
-    throw new EngineOperationError(
-      'enterRenderMode',
-      'legacy GL errors did not clear after ' +
-        LEGACY_GL_ERROR_READ_BUDGET +
-        ' reads: ' +
-        codes.join(', ')
-    )
   }
 
   /**
@@ -673,7 +458,6 @@ export class Engine {
       canvas,
       backend,
       renderer: new Renderer(backend, pipeline, builder),
-      // 与旧路径共用同一个 context（见 selectSessionCanvas），实际尺寸由它给出。
       readDrawingBufferSize: () => ({
         width: this.gl.drawingBufferWidth,
         height: this.gl.drawingBufferHeight
@@ -681,18 +465,7 @@ export class Engine {
     }
   }
 
-  /**
-   * 会话绑定哪块 canvas，只在这里决定。
-   *
-   * @remarks
-   * [DESIGN-WEIGHT:3][engine-session-canvas]
-   * WebGL1 用构造时那块：旧路径已经在它上面 getContext('webgl')，
-   * 一块 canvas 只能有一种 context，新 Backend 拿到的就是同一个 context。
-   * WebGPU 模式要用另一块 canvas：已有 WebGL context 的 canvas 永远拿不到 webgpu context。
-   */
-  // TODO(engine-session-canvas-switch): 会话 canvas 与构造时的 canvas 不同时，
-  // resize 的 style 同步、Engine 的 DOM 监听、场景的输入监听都要迁到会话 canvas，
-  // 并处理两块 canvas 的显示切换。本批只有 WebGL1，不实现切换。
+  /** Check the requested device kind before constructing a backend. */
   private selectSessionCanvas(kind: RenderSessionKind): HTMLCanvasElement {
     // 类型上只有 webgl1；这里仍拦住来自无类型调用方的其他值，不默默退回 WebGL1。
     if (kind !== 'webgl1') {
@@ -823,21 +596,13 @@ export class Engine {
     }
   }
 
-  /**
-   * 新 Backend 处理自己的 loss/restoration。Engine 只保留 CPU Scene、暂停旧控制器。
-   * 本监听挂在构造时的 canvas 上，管的是旧路径的 context：即使丢失发生在新模式中，
-   * 旧 GPU 对象也失效，不能在以后退出新模式时复用。
-   */
+  /** During a session the backend owns device recovery. */
   private readonly handleContextLost = (event: Event): void => {
-    this.legacyContextInvalid = true
     this.resizePending = true
     if (this.session !== null) return
     event.preventDefault()
     this.stop()
-    const failure = this.recordFailure(
-      'legacy context lost',
-      new WebGLContextLostError('legacy rendering')
-    )
+    const failure = this.recordFailure('context lost', new WebGLContextLostError('scene loading'))
     this.notifyLoopFailure(failure)
   }
 
@@ -846,11 +611,7 @@ export class Engine {
     this.resizePending = true
   }
 
-  /**
-   * resize 操作只发生在绘制 scope 外，且只有当前路径能修改 drawing buffer。
-   * 会话路径只看会话自己的 Backend 是否 ready，不看旧路径的 context：
-   * 两者以后可能不在同一块 canvas 上（见 selectSessionCanvas）。
-   */
+  /** Apply pending dimensions outside rendering scopes. */
   private applyResize(): void {
     if (!this.resizePending || this.closing) return
     const size = this.viewportRequest
@@ -861,23 +622,18 @@ export class Engine {
       const binding = this.sceneSlot.current
       if (binding !== null) this.syncCamera(session, binding.camera)
     } else {
-      if (this.legacyContextInvalid || this.gl.isContextLost()) return
+      if (this.gl.isContextLost()) return
       const width = Math.max(1, Math.floor(size.width * size.ratio))
       const height = Math.max(1, Math.floor(size.height * size.ratio))
       if (this.canvas.width !== width) this.canvas.width = width
       if (this.canvas.height !== height) this.canvas.height = height
       this.gl.viewport(0, 0, this.gl.drawingBufferWidth, this.gl.drawingBufferHeight)
-      this.camera.aspect = this.gl.drawingBufferWidth / this.gl.drawingBufferHeight
-      this.camera.updateProjectionMatrix()
     }
     this.appliedPixelRatio = size.ratio
     this.resizePending = false
   }
 
-  /**
-   * 每次回调只 tick 一次。FrameClock 的可变对象留在 legacy 分支，
-   * 新模式复制六个标量，不能把 textureUnitCounter 等旧 draw 状态带进新链。
-   */
+  /** Capture one timestamp and the actual drawing buffer size for the whole frame. */
   private readonly loop = (): void => {
     this.rafId = null
     if (!this.runningValue || this.state !== 'active') return
@@ -885,32 +641,23 @@ export class Engine {
     let stoppedBy: EngineFailure | null = null
     try {
       this.applyResize()
-      const oldFrame = this.frameClock.tick()
+      const timeSeconds = (performance.now() - this.startTime) / 1000
+      const deltaSeconds = timeSeconds - this.lastFrameSeconds
+      this.lastFrameSeconds = timeSeconds
+      const frameNumber = this.nextFrameNumber++
       const session = this.session
-      if (session !== null) {
-        if (!this.closing) {
-          const size = session.readDrawingBufferSize()
-          const frame: FrameSnapshot = Object.freeze({
-            frameNumber: oldFrame.frame,
-            timeSeconds: oldFrame.elapsedTime,
-            deltaSeconds: oldFrame.deltaTime,
-            drawingBufferWidth: size.width,
-            drawingBufferHeight: size.height,
-            pixelRatio: this.appliedPixelRatio
-          })
-          this.update(frame)
-          this.render(frame)
-        }
-      } else if (!this.legacyContextInvalid && !this.gl.isContextLost()) {
-        for (const updater of [...this.updaters]) {
-          updater.update({
-            frameContext: oldFrame,
-            camera: this.camera,
-            controls: this.cameraControls
-          })
-        }
-        this.cameraControls.update()
-        this.legacyRenderer.render(oldFrame)
+      if (session !== null && !this.closing) {
+        const size = session.readDrawingBufferSize()
+        const frame: FrameSnapshot = Object.freeze({
+          frameNumber,
+          timeSeconds,
+          deltaSeconds,
+          drawingBufferWidth: size.width,
+          drawingBufferHeight: size.height,
+          pixelRatio: this.appliedPixelRatio
+        })
+        this.update(frame)
+        this.render(frame)
       }
       this.perfMonitor.update()
     } catch (cause: unknown) {
@@ -959,17 +706,6 @@ export class Engine {
     }
   }
 
-  /** 保留旧 loader 字段名，显式增加新的 Engine 交接入口。 */
-  private createSceneContext(): SceneContext {
-    return {
-      gl: this.gl,
-      renderer: this.legacyRenderer,
-      camera: this.camera,
-      controls: this.cameraControls,
-      engine: this
-    }
-  }
-
   /** 全窗口策略与当前入口一致；以后嵌入容器再单独引入 ResizeObserver。 */
   private static readViewport(
     pixelRatio: (width: number) => number = getClampedDPR
@@ -985,9 +721,9 @@ export class Engine {
       throw new EngineOperationError(operation, 'Engine is ' + this.state)
   }
 
-  /** 外层 guard 比 Slot 更宽：还保护设备、帧 scope 与旧异步坐标轴初始化。 */
+  /** Guard scene handoff and frame scopes against reentrancy. */
   private assertIdle(operation: string): void {
-    if (this.transitioning || this.inFrame || this.rendering || this.initializing) {
+    if (this.transitioning || this.inFrame || this.rendering) {
       throw new EngineOperationError(operation, 'operation in progress')
     }
   }

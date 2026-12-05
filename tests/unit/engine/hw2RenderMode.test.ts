@@ -9,7 +9,6 @@ import { SceneHandoffError } from '@/errors/EngineError/SceneHandoffError'
 import { Renderer } from '@/rendering/Renderer'
 import type { DrawSubmission, RenderBackend } from '@/rendering/backend/RenderBackend'
 import type { WebGLContextFailure } from '@/rendering/backend/webgl1/WebGLContextLifecycle'
-import { WebGL1State } from '@/rendering/backend/webgl1/WebGL1State'
 import type { RenderSurfaceScopeDescriptor } from '@/rendering/backend/RenderSurface'
 import { Resource } from '@/rendering/core/Resource'
 import { WebGLContextLostError } from '@/rendering/core/errors'
@@ -37,10 +36,6 @@ function readCleanupListenerCause(cause: unknown): unknown {
 /** 只替换设备和旧平台边界；新 Renderer/Pipeline/Builder 与 CPU 场景保持真实。 */
 const hooks = vi.hoisted(() => ({
   createBackend: vi.fn<(canvas: HTMLCanvasElement) => object>(),
-  legacyRender: vi.fn(),
-  legacyClear: vi.fn(),
-  controls: { enabled: true, update: vi.fn(), dispose: vi.fn(), target: { set: vi.fn() } },
-  loadAxes: vi.fn<() => Promise<void>>(async () => undefined),
   monitorUpdate: vi.fn()
 }))
 
@@ -52,24 +47,6 @@ vi.mock('@/rendering/backend/webgl1/WebGL1Backend', () => ({
   }
 }))
 
-vi.mock('@/renderers/WebGLRenderer', () => ({
-  WebGLRenderer: class {
-    public render = hooks.legacyRender
-    public clearRenderPasses = hooks.legacyClear
-    getOverlayRenderPass() {
-      return { dispose() {} }
-    }
-  }
-}))
-
-vi.mock('three/examples/jsm/controls/OrbitControls.js', () => ({
-  OrbitControls: class {
-    constructor() {
-      return hooks.controls
-    }
-  }
-}))
-
 vi.mock('@/logging/Logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn() }
 }))
@@ -77,14 +54,8 @@ vi.mock('@/logging/Logger', () => ({
 vi.mock('@/monitors/PerformanceMonitor', () => ({
   PerformanceMonitor: class {
     public update = hooks.monitorUpdate
+    dispose() {}
   }
-}))
-
-vi.mock('@/scenes/axes/loadAxes', () => ({ loadAxes: hooks.loadAxes }))
-
-vi.mock('@/_config/glCapabilities', () => ({
-  initCapabilities() {},
-  getCapabilities: () => ({ elementIndexUint: true, floatLinearFilter: true })
 }))
 
 vi.mock('@/utils/platform', () => ({ getClampedDPR: () => 2 }))
@@ -243,7 +214,7 @@ function createFixture() {
   vi.stubGlobal('cancelAnimationFrame', (id: number) => callbacks.delete(id))
 
   let lost = false
-  /** 旧路径留在 context 上、还没被读走的 GL 错误；getError 每次读走一个，读空后返回 NO_ERROR。 */
+  /** context 上还没被读走的 GL 错误；getError 每次读走一个，读空后返回 NO_ERROR。 */
   const pendingGLErrors: number[] = []
   const enabledCapabilities = new Set<number>()
   let depthWrite = true
@@ -285,7 +256,6 @@ function createFixture() {
     return device
   })
   const engine = Engine.create(canvas as unknown as HTMLCanvasElement)
-  hooks.controls.update.mockClear()
 
   /** 一次只运行已经安排的一帧，新安排的下一帧留在队列中。 */
   function step(): void {
@@ -312,8 +282,6 @@ function createFixture() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  hooks.controls.enabled = true
-  hooks.loadAxes.mockImplementation(async () => undefined)
 })
 
 afterEach(() => {
@@ -322,15 +290,14 @@ afterEach(() => {
 })
 
 describe('Engine HW2 模式接线', () => {
-  /** 没有新 Scene 时仍走旧路径；重复 start 不能产生第二条帧链。 */
-  it('保留 legacy 渲染并保证 start/stop 幂等', () => {
+  /** 没有 Scene 时仍更新性能面板；重复 start 不能产生第二条帧链。 */
+  it('无场景时只调度帧，start/stop 幂等', () => {
     const f = createFixture()
     f.engine.start()
     f.engine.start()
     expect(f.callbacks.size).toBe(1)
     f.step()
-    expect(hooks.legacyRender).toHaveBeenCalledTimes(1)
-    expect(hooks.controls.update).toHaveBeenCalledTimes(1)
+    expect(hooks.monitorUpdate).toHaveBeenCalledTimes(1)
     f.engine.stop()
     f.engine.stop()
     expect(f.callbacks.size).toBe(0)
@@ -361,9 +328,6 @@ describe('Engine HW2 模式接线', () => {
 
     expect(order).toEqual(['update', 'render'])
     expect(f.devices[0]!.scopes).toBe(1)
-    expect(hooks.legacyRender).not.toHaveBeenCalled()
-    expect(hooks.controls.update).not.toHaveBeenCalled()
-    expect(hooks.controls.enabled).toBe(false)
     f.engine.dispose()
   })
 
@@ -427,10 +391,10 @@ describe('Engine HW2 模式接线', () => {
   /**
    * @remarks
    * [DESIGN-WEIGHT:3][engine-render-session-entry]
-   * 设备构造失败时会话没有建成：入口以 rejection 报告，Engine 仍在旧路径，
+   * 设备构造失败时会话没有建成：入口以 rejection 报告，Engine 仍无活动会话，
    * 之后的 setScene 因为没有会话被拒，候选 Scene 仍归调用者。
    */
-  it('Backend 创建失败时入口拒绝，旧路径照常可用', async () => {
+  it('Backend 创建失败时入口拒绝，会话保持关闭', async () => {
     const f = createFixture()
     const pair = createPair()
     const failure = new Error('device unavailable')
@@ -438,8 +402,7 @@ describe('Engine HW2 模式接线', () => {
       throw failure
     })
     await expect(f.engine.enterRenderMode()).rejects.toBe(failure)
-    expect(() => f.engine.assertLegacyMode()).not.toThrow()
-    expect(hooks.controls.enabled).toBe(true)
+    expect(() => f.engine.assertSessionClosed()).not.toThrow()
     expect(() => f.engine.setScene(setupOf(pair))).toThrow(EngineOperationError)
     expect(f.engine.currentSceneBinding).toBeNull()
     expect(pair.scene.disposed).toBe(false)
@@ -478,9 +441,9 @@ describe('Engine HW2 模式接线', () => {
   /**
    * @remarks
    * [DESIGN-WEIGHT:3][engine-render-mode-exit-barrier]
-   * GPU 清理失败后禁止 legacy draw；显式重试成功后才允许恢复旧路径。
+   * GPU 清理失败时暂停绘制，允许重试清理。
    */
-  it('退出失败时保留待清理设备，不恢复 legacy', async () => {
+  it('退出失败时保留待清理设备，并跳过绘制', async () => {
     const f = createFixture()
     const pair = createPair()
     await f.engine.enterRenderMode()
@@ -488,50 +451,14 @@ describe('Engine HW2 模式接线', () => {
     f.devices[0]!.failDispose = true
     expect(() => f.engine.clearScene()).toThrow('GPU cleanup failed')
     expect(pair.scene.disposed).toBe(true)
-    expect(() => f.engine.assertLegacyMode()).toThrow(EngineOperationError)
+    expect(() => f.engine.assertSessionClosed()).toThrow(EngineOperationError)
     f.engine.start()
     f.step()
-    expect(hooks.legacyRender).not.toHaveBeenCalled()
     expect(f.devices[0]!.scopes).toBe(0)
 
     f.devices[0]!.failDispose = false
     f.engine.clearScene()
     f.step()
-    expect(hooks.legacyRender).toHaveBeenCalledTimes(1)
-    expect(hooks.controls.enabled).toBe(true)
-    f.engine.dispose()
-  })
-
-  /**
-   * [DESIGN-WEIGHT:3][engine-legacy-state-handoff]
-   * GPU 对象被删除不等于固定状态复原；真实 WebGL1State 留下的背面剔除
-   * 会让旧 HW1 的双面地板消失。旧清屏也依赖可写的深度缓冲。
-   * 只有 Backend 清理成功后才交还这些状态，失败期间不能提前操作旧链。
-   */
-  it.each([false, true])('退出 HW2 恢复旧链固定状态，首次清理失败=%s', async (failFirst) => {
-    const f = createFixture()
-    const pair = createPair()
-    await f.engine.enterRenderMode()
-    f.engine.setScene(setupOf(pair))
-    const state = new WebGL1State(f.gl as unknown as WebGLRenderingContext)
-    state.setCullMode('back')
-    f.gl.depthMask(false)
-    const device = f.devices[0]!
-
-    if (failFirst) {
-      device.failDispose = true
-      expect(() => f.engine.clearScene()).toThrow('GPU cleanup failed')
-      expect(f.gl.isEnabled(f.gl.CULL_FACE)).toBe(true)
-      expect(f.gl.getParameter(f.gl.DEPTH_WRITEMASK)).toBe(false)
-      expect(() => f.engine.assertLegacyMode()).toThrow(EngineOperationError)
-      device.failDispose = false
-    }
-
-    f.engine.clearScene()
-
-    expect(f.gl.isEnabled(f.gl.CULL_FACE)).toBe(false)
-    expect(f.gl.getParameter(f.gl.DEPTH_WRITEMASK)).toBe(true)
-    expect(() => f.engine.assertLegacyMode()).not.toThrow()
     f.engine.dispose()
   })
 
@@ -567,7 +494,7 @@ describe('Engine HW2 模式接线', () => {
     f.engine.dispose()
   })
 
-  /** lost 时不走 legacy 替代绘制；恢复后的第一帧补做待处理 resize。 */
+  /** lost 时跳过绘制；恢复后的第一帧补做待处理 resize。 */
   it('设备未 ready 时跳过绘制，恢复后使用最新尺寸', async () => {
     const f = createFixture()
     const pair = createPair()
@@ -579,7 +506,6 @@ describe('Engine HW2 模式接线', () => {
     f.engine.start()
     f.step()
     expect(f.devices[0]!.scopes).toBe(0)
-    expect(hooks.legacyRender).not.toHaveBeenCalled()
     f.devices[0]!.ready = true
     f.step()
     expect(f.devices[0]!.scopes).toBe(1)
@@ -614,7 +540,6 @@ describe('Engine HW2 模式接线', () => {
     expect(f.engine.lastFailure?.cause).toBe(failure)
     f.step()
     expect(device.scopes).toBe(0)
-    expect(hooks.legacyRender).not.toHaveBeenCalled()
 
     f.setLost(false)
     device.ready = true
@@ -681,8 +606,8 @@ describe('Engine HW2 模式接线', () => {
     f.engine.dispose()
   })
 
-  /** 旧 GPU 资源不会被新 Backend 恢复；不能在 context restore 后悄悄复用。 */
-  it('legacy context lost 不直接抛 DOM 错误，并阻止复用旧资源', () => {
+  /** 场景安装前丢失 context 时停止循环，恢复后允许加载。 */
+  it('会话打开前的 context loss 停止循环，恢复后可加载', () => {
     const f = createFixture()
     f.engine.start()
     f.setLost(true)
@@ -693,7 +618,7 @@ describe('Engine HW2 模式接线', () => {
     expect(f.callbacks.size).toBe(0)
     f.setLost(false)
     f.canvas.dispatchEvent(new Event('webglcontextrestored'))
-    expect(() => f.engine.assertLegacyMode()).toThrow(EngineOperationError)
+    expect(() => f.engine.assertSessionClosed()).not.toThrow()
     f.engine.dispose()
   })
 
@@ -709,7 +634,6 @@ describe('Engine HW2 模式接线', () => {
     expect(f.callbacks.size).toBe(0)
     expect(pair.scene.disposed).toBe(true)
     expect(f.devices[0]!.disposals).toBe(1)
-    expect(hooks.controls.dispose).toHaveBeenCalledTimes(1)
     f.windowTarget.innerWidth = 900
     f.windowTarget.dispatchEvent(new Event('resize'))
     expect(f.canvas.width).toBe(640)
@@ -717,12 +641,11 @@ describe('Engine HW2 模式接线', () => {
   })
 
   /** Loader 收到的旧 renderer 仍在原字段中，同时获得窄接线所需的 Engine。 */
-  it('SceneContext 保留旧字段并加入 engine', async () => {
+  it('场景入口收到画布和引擎', async () => {
     const f = createFixture()
     const loader = vi.fn(async (context) => {
       expect(context.engine).toBe(f.engine)
-      expect(context.renderer).toBe(f.engine.legacyRenderer)
-      expect(context.camera).toBe(f.engine.camera)
+      expect(context.canvas).toBe(f.canvas)
     })
     await f.engine.loadScene(loader)
     expect(loader).toHaveBeenCalledTimes(1)
@@ -769,7 +692,6 @@ describe('Engine HW2 模式接线', () => {
     f.devices[0]!.failDispose = false
     f.engine.dispose()
     expect(f.devices[0]!.disposals).toBe(2)
-    expect(hooks.controls.dispose).toHaveBeenCalledTimes(1)
   })
 
   /** resize 在同一帧内同步到达时，只登记请求，下一帧开始才应用。 */
@@ -811,29 +733,7 @@ describe('Engine HW2 模式接线', () => {
     f.step()
     expect(f.devices[0]!.scopes).toBe(1)
     f.engine.clearScene()
-    expect(() => f.engine.assertLegacyMode()).toThrow(EngineOperationError)
-    f.engine.dispose()
-  })
-
-  /** 旧 loadAxes 没有取消能力，因此不能一边初始化旧 GPU 一边切换新设备。 */
-  it('等待旧初始化完成后才能交接或释放', async () => {
-    const f = createFixture()
-    const pair = createPair()
-    let finish!: () => void
-    hooks.loadAxes.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve
-        })
-    )
-    const pending = f.engine.init()
-    await expect(f.engine.enterRenderMode()).rejects.toThrow(EngineOperationError)
-    expect(f.devices).toHaveLength(0)
-    expect(() => f.engine.dispose()).toThrow(EngineOperationError)
-    finish()
-    await pending
-    await f.engine.enterRenderMode()
-    f.engine.setScene(setupOf(pair))
+    expect(() => f.engine.assertSessionClosed()).not.toThrow()
     f.engine.dispose()
   })
 
@@ -851,7 +751,7 @@ describe('Engine HW2 模式接线', () => {
   })
 
   /** 恢复失败被设备事件层捕获；Engine 仍须提供 UI 能观察的诊断出口。 */
-  it('暴露 Backend 恢复失败，不用 legacy 假装恢复', async () => {
+  it('暴露 Backend 恢复失败并保留场景', async () => {
     const f = createFixture()
     const pair = createPair()
     await f.engine.enterRenderMode()
@@ -865,7 +765,6 @@ describe('Engine HW2 模式接线', () => {
     f.engine.start()
     f.step()
     expect(f.engine.lastBackendFailure).toBe(failure)
-    expect(hooks.legacyRender).not.toHaveBeenCalled()
     expect(pair.scene.disposed).toBe(false)
     f.engine.dispose()
   })
@@ -882,7 +781,7 @@ describe('Engine 通用安装（SceneSetup → 整条换 Pipeline）', () => {
     expect(pair.camera.aspect).toBe(1)
     expect(pair.scene.disposed).toBe(false)
     expect(pass.disposals).toBe(0)
-    expect(() => f.engine.assertLegacyMode()).not.toThrow()
+    expect(() => f.engine.assertSessionClosed()).not.toThrow()
     f.engine.dispose()
     pair.scene.dispose()
   })
@@ -891,21 +790,19 @@ describe('Engine 通用安装（SceneSetup → 整条换 Pipeline）', () => {
    * @remarks
    * [DESIGN-WEIGHT:3][engine-render-session-entry]
    * [DESIGN-WEIGHT:3][engine-session-canvas]
-   * 入口打开会话后就不走旧链；还没有场景时新链也不画。重复进入不建第二个会话。
-   * WebGL1 会话绑定构造时那块 canvas（与旧路径共用 context）。
+   * 还没有场景时不绘制。重复进入不建第二个会话。
+   * WebGL1 会话绑定构造时那块 canvas。
    */
-  it('enterRenderMode 只建一个会话，打开后即关闭旧链', async () => {
+  it('enterRenderMode 只建一个会话并复用同一 canvas', async () => {
     const f = createFixture()
     await f.engine.enterRenderMode()
     await f.engine.enterRenderMode()
     expect(f.devices).toHaveLength(1)
     expect(hooks.createBackend).toHaveBeenCalledWith(f.canvas)
-    expect(hooks.controls.enabled).toBe(false)
-    expect(() => f.engine.assertLegacyMode()).toThrow(EngineOperationError)
+    expect(() => f.engine.assertSessionClosed()).toThrow(EngineOperationError)
 
     f.engine.start()
     f.step()
-    expect(hooks.legacyRender).not.toHaveBeenCalled()
     expect(f.devices[0]!.scopes).toBe(0)
     f.engine.dispose()
   })
@@ -915,7 +812,7 @@ describe('Engine 通用安装（SceneSetup → 整条换 Pipeline）', () => {
     const f = createFixture()
     await expect(f.engine.enterRenderMode('webgpu' as never)).rejects.toThrow(EngineOperationError)
     expect(f.devices).toHaveLength(0)
-    expect(() => f.engine.assertLegacyMode()).not.toThrow()
+    expect(() => f.engine.assertSessionClosed()).not.toThrow()
     f.engine.dispose()
   })
 
@@ -1162,40 +1059,7 @@ describe('Engine 通用安装（SceneSetup → 整条换 Pipeline）', () => {
   })
 })
 
-describe('旧路径 GL 错误交接与帧循环失败通知', () => {
-  /** [DESIGN-WEIGHT:3][engine-legacy-error-handoff] HW3 的帧留下 1282，进入新模式前要读走。 */
-  it('进入前读空旧路径残留的 GL 错误，并保留诊断', async () => {
-    const f = createFixture()
-    f.pendingGLErrors.push(1282)
-    await f.engine.enterRenderMode()
-    expect(f.gl.getError).toHaveBeenCalledTimes(2)
-    expect(f.engine.legacyGLErrorsAtLastEntry).toEqual([1282])
-    expect(Object.isFrozen(f.engine.legacyGLErrorsAtLastEntry)).toBe(true)
-    expect(f.pendingGLErrors).toHaveLength(0)
-    f.engine.dispose()
-  })
-
-  /** 替身一直返回非零也不能卡死：读满 32 次就拒绝进入，不建设备。 */
-  it('读取有上限：一直读不空时拒绝进入', async () => {
-    const f = createFixture()
-    f.gl.getError.mockImplementation(() => 1282)
-    await expect(f.engine.enterRenderMode()).rejects.toThrow(EngineOperationError)
-    expect(f.gl.getError).toHaveBeenCalledTimes(32)
-    expect(f.devices).toHaveLength(0)
-    expect(() => f.engine.assertLegacyMode()).not.toThrow()
-    f.engine.dispose()
-  })
-
-  /** 丢失期间 getError 只报告丢失本身；交给新 Backend 处理。 */
-  it('context 丢失时不调用 getError', async () => {
-    const f = createFixture()
-    f.setLost(true)
-    await f.engine.enterRenderMode()
-    expect(f.gl.getError).not.toHaveBeenCalled()
-    expect(f.engine.legacyGLErrorsAtLastEntry).toBeNull()
-    f.engine.dispose()
-  })
-
+describe('渲染失败通知', () => {
   /** [DESIGN-WEIGHT:3][engine-loop-failure-notice] 停止循环的帧失败要通知；context lost 保留帧链时不通知。 */
   it('帧失败停止循环时通知订阅方，监听器里可以调用 Engine', async () => {
     const f = createFixture()
@@ -1228,13 +1092,7 @@ describe('旧路径 GL 错误交接与帧循环失败通知', () => {
     f.engine.dispose()
   })
 
-  /**
-   * [DESIGN-WEIGHT:3][engine-legacy-error-handoff]
-   * 浏览器里 HW3 → HW2 的卡死：旧路径的帧留下 1282，新 Backend 第一次画之前的预检读到它，整帧失败。
-   * 入口读走它以后，第一帧的预检通过。后半段在进入之后再留一个错误：替身照样拦下并通知，
-   * 说明前半段「通过」不是因为替身不查。
-   */
-  it('旧路径留下 1282 → enterRenderMode → 第一次 render 的预检通过', async () => {
+  it('GL 预检发现错误后停止帧循环并通知订阅方', async () => {
     const f = createFixture()
     const pair = createPair()
     const preflights: number[][] = []
@@ -1246,14 +1104,11 @@ describe('旧路径 GL 错误交接与帧循环失败通知', () => {
     const listener = vi.fn()
     f.engine.onLoopFailure(listener)
 
-    // 旧路径（HW3）的帧留下、没人读走的 INVALID_OPERATION
-    f.pendingGLErrors.push(1282)
     await f.engine.enterRenderMode()
     f.engine.setScene(setupOf(pair))
     f.engine.start()
     f.step()
 
-    expect(f.engine.legacyGLErrorsAtLastEntry).toEqual([1282])
     expect(preflights).toEqual([[]])
     expect(f.devices[0]!.scopes).toBe(1)
     expect(f.engine.lastFailure).toBeNull()

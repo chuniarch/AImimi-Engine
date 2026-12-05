@@ -1,4 +1,3 @@
-import { getCapabilities } from '@/_config/glCapabilities'
 import type { Performance } from './types/Performance'
 
 // 性能监控工具
@@ -37,16 +36,21 @@ export class PerformanceMonitor {
     this.createUI()
   }
 
+  dispose(): void {
+    this.perfDiv?.remove()
+    this.perfDiv = null
+    this.bodyDiv = null
+  }
+
   initGPUMonitoring() {
     const gl = this.gl
 
-    // 设置颜色空间
-    gl.drawingBufferColorSpace = 'srgb'
-
     // 检查内存信息扩展
-    const { gpuRenderer, gpuVendor } = getCapabilities()
-    console.debug('GPU:', gpuRenderer)
-    console.debug('Vendor:', gpuVendor)
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    if (info) {
+      console.debug('GPU:', gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+      console.debug('Vendor:', gl.getParameter(info.UNMASKED_VENDOR_WEBGL))
+    }
   }
 
   createUI() {

@@ -1,6 +1,5 @@
 import { BoxGeometry } from 'three'
 import type { SceneSetup } from '@/engine/SceneSetup'
-import { hw4Light } from '@/lights/directionalLight/_presets/hw4Lights'
 import { ForwardPass } from '@/rendering/passes/ForwardPass'
 import { CubeTexture } from '@/rendering/resources/CubeTexture'
 import { Geometry } from '@/rendering/resources/Geometry'
@@ -18,7 +17,7 @@ import backgroundFragment from '@/shaders/environment/cubemapBackground/fragment
 import ballVertex from '@/shaders/lighting/pbr/hw4/ball.vert?raw'
 import cookFragment from '@/shaders/lighting/pbr/Cook-Torrance/fragment.frag?raw'
 import kullaFragment from '@/shaders/lighting/pbr/Kulla-Conty/fragment.frag?raw'
-import { BALL_SCENE_CONFIG, ROUGHNESS_LEVELS } from './_config/ballSceneConfig'
+import { BALL_SCENE_CONFIG, ROUGHNESS_LEVELS, hw4Light } from './_config/ballSceneConfig'
 import { loadHW4Assets } from './internal/loadHW4Assets'
 
 const matrices = {

@@ -118,8 +118,6 @@ it('runs FFT and the ocean draw on one backend, restores frozen history and rele
   pipeline.addPass(simulation)
   pipeline.addPass(new OceanLightingPass(sun.uuid, lighting))
   pipeline.addPass(new ForwardPass())
-  const borrowed = vi.spyOn(backend, 'borrowSurfaceTexture')
-  const legacy = vi.spyOn(backend, 'beginLegacyCompute')
   const drawCalls = vi.spyOn(backend, 'draw')
   let frameNumber = 0
   const draw = (delta = 0.1) => {
@@ -232,8 +230,6 @@ it('runs FFT and the ocean draw on one backend, restores frozen history and rele
   draw(0.25)
   expect(simulation.time).toBe(2.25)
   expect(read(map('uDisplacementMap')).pixels).not.toEqual(frozen[0])
-  expect(borrowed).not.toHaveBeenCalled()
-  expect(legacy).not.toHaveBeenCalled()
   const textures = all(),
     handles = textures.map((t) => read(t).handle)
   expect(handles.every((h) => gl.isTexture(h))).toBe(true)

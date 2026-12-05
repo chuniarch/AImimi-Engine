@@ -239,29 +239,6 @@ export class WebGL1Backend implements RenderBackend {
     this.requireGeneration('finish mipmaps')
   }
 
-  /** Boundary used when the legacy forward renderer shares this context between compute steps. */
-  beginLegacyCompute(): void {
-    const generation = this.requireGeneration('begin legacy compute')
-    this.assertOutsideScope(generation, 'begin legacy compute')
-    generation.resources.textures.invalidateSamplerCache()
-    generation.state.invalidate()
-  }
-
-  endLegacyCompute(): void {
-    const generation = this.requireGeneration('end legacy compute')
-    this.assertOutsideScope(generation, 'end legacy compute')
-    generation.resources.textures.invalidateSamplerCache()
-    generation.resources.vertexInputs.unbind()
-    generation.state.invalidate()
-  }
-
-  /** Borrow for a legacy sampler. Restore the surface sampler after base-level history reads. */
-  borrowSurfaceTexture(texture: RenderTexture): WebGLTexture {
-    const generation = this.requireGeneration('borrow surface texture')
-    this.assertOutsideScope(generation, 'borrow surface texture')
-    return generation.resources.textures.borrowForLegacySampling(texture)
-  }
-
   /** Scope 负责目标绑定、入口清除，以及正常/异常/嵌套退出时的 surface 恢复。 */
   withRenderSurface(descriptor: RenderSurfaceScopeDescriptor, callback: () => undefined): void {
     this.requireGeneration('enter render surface').scope.run(descriptor, callback)

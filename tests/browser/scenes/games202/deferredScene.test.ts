@@ -246,7 +246,7 @@ describe('Deferred scene real GPU', () => {
   }, 30000)
 
   /** 真正 Engine rAF/GUI/同一 context；不在测试里替换 setScene 或 Backend。 */
-  it('真实 Engine 进入、退出并再次进入，旧模式只在退出后获准', async () => {
+  it('真实 Engine 进入、退出并再次进入，退出后可加载下个场景', async () => {
     const canvas = document.createElement('canvas')
     canvas.style.width = canvas.style.height = '64px'
     const stack = document.createElement('div')
@@ -254,7 +254,6 @@ describe('Deferred scene real GPU', () => {
     document.body.append(canvas, stack)
     const engine = Engine.create(canvas)
     const gl = canvas.getContext('webgl')!
-    const legacy = vi.spyOn(engine.legacyRenderer, 'render')
     const createFBO = vi.spyOn(gl, 'createFramebuffer')
     const failures: unknown[] = []
     let close: (() => void) | undefined
@@ -264,12 +263,10 @@ describe('Deferred scene real GPU', () => {
         close?.()
       } finally {
         engine.dispose()
-        legacy.mockRestore()
         createFBO.mockRestore()
         gl.getExtension('WEBGL_lose_context')?.loseContext()
         canvas.remove()
         stack.remove()
-        document.getElementById('performance-monitor')?.remove()
       }
     })
     close = await openDeferredSceneSession(context, (error) => failures.push(error))
@@ -277,12 +274,11 @@ describe('Deferred scene real GPU', () => {
     await vi.waitFor(() => expect(createFBO).toHaveBeenCalled(), { timeout: 10000 })
     const previous = engine.currentSceneBinding!.scene
     expect(engine.lastFailure).toBeNull()
-    expect(legacy).not.toHaveBeenCalled()
     engine.stop()
     close!()
     close = undefined
     expect(previous.disposed).toBe(true)
-    expect(() => engine.assertLegacyMode()).not.toThrow()
+    expect(() => engine.assertSessionClosed()).not.toThrow()
     const count = createFBO.mock.calls.length
     close = await openDeferredSceneSession(context, (error) => failures.push(error))
     engine.start()
@@ -292,7 +288,6 @@ describe('Deferred scene real GPU', () => {
     expect(engine.currentSceneBinding!.scene).not.toBe(previous)
     expect(engine.lastFailure).toBeNull()
     expect(failures).toEqual([])
-    expect(legacy).not.toHaveBeenCalled()
     engine.stop()
   }, 30000)
 })

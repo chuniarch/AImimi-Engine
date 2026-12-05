@@ -16,15 +16,7 @@
 
 ## 现行版本
 
-现行主链继续位于正式源码，入口是：
-
-```text
-src/scenes/water/fftOcean/loadFFTOceanScene-multi-layers-v4.ts
-```
-
-v4 继续共享 `FFTOceanComputePass-multi-layers-v3.ts`、GPU RealtimeSpectrum、多层材质、
-多层 Shader 和 JONSWAP 频谱。历史 README 中列出的共享路径是为了阅读调用链，不能随
-历史入口一起移动。
+主页根据 `?scene=ocean`、`?scene=ocean-swell` 和 `?scene=ocean-navy` 选择海面。三个场景通过 [openFFTOceanScene](../../src/scenes/water/fftOcean/openFFTOceanScene.ts) 创建渲染会话，由 [OceanSimulationPass](../../src/scenes/water/fftOcean/rendering/OceanSimulationPass.ts) 运行四层 FFT。
 
 ## 阅读约定
 
