@@ -381,6 +381,27 @@ export class Material extends Resource {
     this.parametersValue.set(name, prepared)
   }
 
+  /**
+   * 整组参数先验证/复制，再提交；任一项无效时全部旧值保持不变。
+   * [DESIGN-WEIGHT:3][material-batch-publication]
+   * 用于多层计算结果换绑；不释放被替换的纹理，不调用可重入的逐项 setter。
+   */
+  setParameters(parameters: Readonly<Record<string, MaterialParameter>>): void {
+    this.assertUsable()
+    assertNonArrayObject(
+      parameters,
+      () => new InvalidMaterialError('parameters', 'must be a non-array object')
+    )
+    const next = Object.entries(parameters).map(([name, parameter]) => {
+      if (this.blockParameterNames.has(name)) {
+        throw new InvalidMaterialError(name, 'is provided by a ParameterBlock')
+      }
+      return [name, prepareParameter(this.shaderModule, name, parameter)] as const
+    })
+    this.assertUsable()
+    for (const [name, parameter] of next) this.parametersValue.set(name, parameter)
+  }
+
   /** 只清除本 Material 的引用；借用资源的生命周期保持不变。 */
   protected override disposeCPUData(): void {
     this.parametersValue.clear()

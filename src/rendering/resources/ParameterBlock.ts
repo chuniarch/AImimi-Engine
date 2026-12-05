@@ -1,8 +1,8 @@
 import { Resource } from '@/rendering/core/Resource'
 import { InvalidParameterBlockError } from '@/rendering/core/errors'
 import { assertNonArrayObject } from '@/rendering/core/validation'
-import { SamplingSourceErrorFactory } from './Texture2DSamplingSource'
-import { MaterialParameter } from './materialParameters'
+import type { SamplingSourceErrorFactory } from './Texture2DSamplingSource'
+import type { MaterialParameter } from './materialParameters'
 import { assertValidParameterName, copyParameter } from '@/rendering/resources/materialParameters'
 
 /** 布局由 entries 的名称及各项 type 确定；构造后只能替换已有项的值。 */
@@ -126,6 +126,32 @@ export class ParameterBlock extends Resource {
       throw this.createError('version', 'safe integer range exhausted')
 
     this.entriesValue.set(name, next)
+    this.versionValue++
+  }
+
+  /**
+   * 固定布局中的整组更新：全部复制、校验成功后才提交，version 只加一次。
+   * [DESIGN-WEIGHT:3][parameter-block-batch-publication]
+   * 用于天空、预过滤环境与 LUT 的同一发布边界；空组不改变版本。
+   */
+  setMany(entries: Readonly<Record<string, MaterialParameter>>): void {
+    this.assertUsable()
+    assertNonArrayObject(entries, () => this.createError('entries', 'must be a non-array object'))
+    const next = Object.entries(entries).map(([name, parameter]) => {
+      assertValidParameterName(name, this.createError)
+      const current = this.entriesValue.get(name)
+      if (current === undefined)
+        throw this.createError('entries.' + name, 'name is not declared in this block')
+      const value = copyParameter(parameter, 'entries.' + name, this.createError)
+      if (value.type !== current.type)
+        throw this.createError('entries.' + name, 'parameter type cannot change')
+      return [name, value] as const
+    })
+    this.assertUsable()
+    if (next.length === 0) return
+    if (this.versionValue === Number.MAX_SAFE_INTEGER)
+      throw this.createError('version', 'safe integer range exhausted')
+    for (const [name, value] of next) this.entriesValue.set(name, value)
     this.versionValue++
   }
 

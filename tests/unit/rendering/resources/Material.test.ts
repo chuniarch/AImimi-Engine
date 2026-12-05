@@ -655,3 +655,57 @@ describe('Material attachment sampling contract', () => {
     expect(() => material.dispose()).not.toThrow()
   })
 })
+
+describe('Material batch publication', () => {
+  it('validates the whole batch before replacing any value, including reserved built-ins', () => {
+    const shader = createShader()
+    const material = new Material({
+      shaderModule: shader,
+      parameters: { uA: { type: 'float', value: 1 } }
+    })
+    onTestFinished(() => {
+      material.dispose()
+      shader.dispose()
+    })
+    expect(() =>
+      material.setParameters({
+        uA: { type: 'float', value: 2 },
+        uBad: { type: 'float', value: NaN }
+      })
+    ).toThrow(InvalidMaterialError)
+    expect(material.getParameterEntries()).toEqual([['uA', { type: 'float', value: 1 }]])
+    expect(() =>
+      material.setParameters({
+        uA: { type: 'float', value: 3 },
+        uModel: { type: 'float', value: 1 }
+      })
+    ).toThrow(InvalidMaterialError)
+    expect(material.getParameter('uA')?.value).toBe(1)
+  })
+  it('copies numbers, borrows resources, and refuses dead textures without partial publication', () => {
+    const shader = createShader(),
+      texture = createDataTexture()
+    const material = new Material({ shaderModule: shader })
+    onTestFinished(() => {
+      material.dispose()
+      texture.dispose()
+      shader.dispose()
+    })
+    const values: [number, number, number] = [1, 2, 3]
+    material.setParameters({
+      uColor: { type: 'vec3', value: values },
+      uMap: { type: 'texture2D', value: texture }
+    })
+    values[0] = 99
+    expect(material.getParameter('uColor')?.value).toEqual([1, 2, 3])
+    expect(material.getParameter('uMap')?.value).toBe(texture)
+    texture.dispose()
+    expect(() =>
+      material.setParameters({
+        uColor: { type: 'vec3', value: [4, 5, 6] },
+        uMap: { type: 'texture2D', value: texture }
+      })
+    ).toThrow(ResourceDisposedError)
+    expect(material.getParameter('uColor')?.value).toEqual([1, 2, 3])
+  })
+})
