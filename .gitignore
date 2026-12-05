@@ -43,11 +43,8 @@ lerna-debug.log*
 
 *.tsbuildinfo
 
-# PRT编译输出目录
-# 忽略整个build目录及其所有内容
-# prt/build/
-# prt/build/*   # 忽略build目录下的所有文件和子目录，但保留build目录本身
-# prt/
+# PRT 本地 CMake 构建产物
+/prt/build/
 
 # 前端构建相关
 # npm依赖包目录
