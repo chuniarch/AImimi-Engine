@@ -44,9 +44,18 @@ npm install
 npm run dev        # 本地开发 (Vite)
 npm run build      # 生产构建，Vite 插件同时复制着色器资源
 npm run type-check # TypeScript 类型检查
-npm run test       # 单元测试 (Vitest)
-npm run test:e2e   # 浏览器端到端 (Playwright)
+npm run test:unit  # 单元与集成测试 (Vitest)
+npx playwright install chromium  # 首次运行默认浏览器测试时，安装本项目版本对应的 Chromium
+npm run test:browser             # 默认使用 Playwright 配套的 Chromium
 ```
+
+要在这个项目里固定使用本机已安装的 Edge，在项目根目录创建或编辑 `.env.development.local`，加入这一行：
+
+```dotenv
+PLAYWRIGHT_CHANNEL=msedge
+```
+
+以后直接运行 `npm run test:browser`。要切回配套的 Chromium，删去这一行或将值留空，再重新启动测试。`.env.development.local` 已被 Git 忽略。终端或 CI 中显式设置的同名变量优先；如果以前在当前终端执行过 `export PLAYWRIGHT_CHANNEL=msedge`，先执行 `unset PLAYWRIGHT_CHANNEL`，就会重新按文件配置选择浏览器。
 
 ### FLIP 箱中溃坝
 

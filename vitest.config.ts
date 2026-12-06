@@ -1,6 +1,14 @@
 import { fileURLToPath, URL } from 'node:url'
 import { playwright } from '@vitest/browser-playwright'
+import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
+
+const projectRoot = fileURLToPath(new URL('.', import.meta.url))
+const browserChannel = loadEnv(
+  'development',
+  projectRoot,
+  'PLAYWRIGHT_CHANNEL'
+).PLAYWRIGHT_CHANNEL?.trim()
 
 export default defineConfig({
   resolve: {
@@ -30,7 +38,9 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright(),
+            provider: browserChannel
+              ? playwright({ launchOptions: { channel: browserChannel } })
+              : playwright(),
             instances: [{ browser: 'chromium' }]
           }
         }
