@@ -79,11 +79,11 @@ FFT 海洋管线的端到端细节见 [docs/fft-ocean-pipeline.md](docs/fft-ocea
 | ---------------- | ----------------------------------- |
 | `games202/hw1`   | 实时阴影（深度贴图与硬阴影）        |
 | `games202/hw2`   | 预计算辐射传输 (PRT),球谐 (SH) 光照 |
-| `games202/hw3`   | Cave 场景与屏幕空间光照 |
+| `games202/hw3`   | Cave 场景与屏幕空间光照             |
 | `games202/hw4`   | Kulla-Conty 多次散射 BRDF + IBL     |
 | `water/fftOcean` | 多层级 cascade FFT 海洋             |
 | `environment`    | 天空盒 (skybox) / 背景              |
-| `particles`      | FLIP 溃坝与粒子显示                  |
+| `particles`      | FLIP 溃坝与粒子显示                 |
 
 主页使用 `?scene=games202` 打开作业菜单。三个海面入口分别是 `?scene=ocean`（开阔海面）、`?scene=ocean-swell`（低日照涌浪）和 `?scene=ocean-navy`（深蓝风浪）。
 

@@ -36,3 +36,12 @@ pnpm-debug.log*
 # IDE
 .vscode/
 .idea/
+
+# GLSL 着色器保留手写排版
+*.glsl
+*.vert
+*.frag
+*.vs
+*.fs
+*.glslf
+*.glslv
