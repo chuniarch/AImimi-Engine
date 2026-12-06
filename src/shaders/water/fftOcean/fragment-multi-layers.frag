@@ -705,7 +705,8 @@ vec3 evaluateWaterCrestScatter(
 vec3 displayWaterOpticsRadiance(vec3 radiance) {
   vec3 exposed = max(radiance, vec3(0.0)) * max(uDisplayExposure, 0.0);
   vec3 mapped = uDisplayToneMapping == 2 ? clamp(exposed, 0.0, 1.0) : ACESFilm(exposed);
-  return pow(mapped, vec3(1.0 / 2.2));
+  // Keep zero channels exactly black on backends that approximate fractional powers.
+  return sign(mapped) * pow(mapped, vec3(1.0 / 2.2));
 }
 
 // ==================== Sample: layer size method ====================
