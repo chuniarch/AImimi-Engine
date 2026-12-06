@@ -4,50 +4,52 @@ This document records rendering decisions that are intentionally unresolved. An 
 
 ## Resource dispose-listener failure semantics
 
-**Status:** Unresolved. The current `Resource.dispose()` implementation and tests do not define behavior for a dispose listener that throws.
+**Status:** C0 implemented on 2026-11-01; explicit synchronous retry is available. Automatic retry scheduling remains deferred below.
 
-### Current behavior
+### Current contract
 
-`Resource.dispose()` currently:
+- `cleanupState` is `not-started | running | failed | complete`. `disposed` means normal use has ended; it does not prove cleanup completed.
+- The first cleanup call captures registered tasks. Each remaining task runs at most once per explicit call. Independent listener failures do not prevent other independent tasks from running.
+- Successful tasks are removed; failed tasks retain their original cause in `CleanupFailureError`. CPU cleanup begins only after every registered task completes; CPU failure is itself retryable without replaying completed listeners.
+- Unsubscribing before cleanup starts cancels registration. Unsubscribing after capture cannot erase a pending obligation. Registered tasks must be synchronous and safe to retry; an async callback is not supported even though TypeScript's `void` permits one.
+- Resource synchronous reentry is a no-op; owners must inspect `cleanupState`. Manager/coordinator reentry reports unfinished work, so a normal return cannot move an upper-layer cursor past an in-flight GPU operation.
+- A failed final Scene release keeps the Resource reference count at zero. Scene retains cleanup responsibility separately and exposes `retryPendingCleanup()`; retries never decrement the same reference twice.
+- GPU Managers preserve per-object progress. WebGL1RenderTargetManager keeps current and retired framebuffer groups. Context loss abandons old-generation records without later deleting their handles.
+- After a failure, callers must explicitly retain the owner and retry `dispose()` (or the Scene pending-cleanup API). This does not restore usability or promise eventual success.
+- WebGL1RenderTargetManager owns the framebuffer objects and tracks which texture and depth storage each framebuffer uses. Releasing a target deletes its FBO and removes those dependencies. WebGL1TextureManager and WebGL1DepthBufferManager own and release the underlying GPU storage.
 
-1. marks the resource as disposed;
-2. invokes listeners in registration order;
-3. clears the listener set;
-4. calls `disposeCPUData()`.
+### Remaining boundaries
 
-Because the current loop does not catch listener errors, a throwing listener interrupts disposal immediately. Later listeners are not invoked, the listener set is not cleared, and `disposeCPUData()` is not called.
+Construction failure followed by rollback failure, automatic retry queues/backoff, async cleanup, attempt limits, and Engine shutdown exhaustion policies are not implemented by C0.
 
-### Decisions required before implementation
+### Verification and search markers
 
-- Decide whether disposal must continue notifying later listeners after one listener throws.
-- Decide whether listener cleanup and `disposeCPUData()` must run even when a listener throws.
-- Decide whether disposal reports the first error, the last error, or an `AggregateError` containing every listener and CPU-disposal failure.
-- Decide how repeated `dispose()` calls behave after a partially failed disposal attempt.
-- Decide whether backend and resource-manager listeners are contractually forbidden from throwing, or whether `Resource` must defend against arbitrary listener failures.
+Focused fault tests cover successful-task skipping, CPU retry, shared Scene counts, synchronous reentry, per-handle progress, retired groups and Backend composition. GL protocol fakes do not prove driver failure recovery.
 
-### Required verification
-
-Before changing `Resource.dispose()`, add focused tests for the chosen ordering, cleanup guarantee, repeated-dispose behavior, and error-reporting policy. Do not silently swallow listener or CPU-disposal failures.
+`[resource-disposal-progress]` `[cleanup-dependency-barrier]` `[render-target-retired-cleanup]`
 
 ### Related files
 
 - `src/rendering/core/Resource.ts`
+- `src/rendering/core/errors/CleanupFailureError.ts`
+- `src/rendering/scene/Scene.ts`
 - `tests/unit/rendering/core/Resource.test.ts`
+- `tests/unit/rendering/scene/Scene.test.ts`
 
 ## Retained scene cleanup failures and bounded retries
 
-**Status:** Deferred; added to the future plan on 2026-10-08. Retaining failed cleanup work and retrying it within a limit is the intended follow-up, not implemented behavior. The retry limit, scheduling, and terminal-failure policy still require a separate design decision and source-path approval.
+**Status:** Deferred; added to the future plan on 2026-10-08. Engine-owned retention and bounded automatic retries are intended follow-ups, not implemented behavior. C0 already provides explicit resumable Resource/Scene cleanup. The retry limit, scheduling, and terminal-failure policy still require a separate design decision and source-path approval.
 
 ### Current behavior and prerequisite
 
 - `EngineSceneSlot.setScene()` commits the new Scene/Camera pair before attempting to dispose the previous Scene. A previous-scene cleanup failure does not undo that commit or become a scene-installation exception.
 - `lastCleanupFailure` records only the latest operation, Scene UUID, and cause. It does not deliberately retain the failed Scene or create a cleanup job; references retained indirectly by a cause are not an ownership mechanism.
-- `Scene.dispose()` and `Resource` cleanup mark their objects disposed before all cleanup steps finish. A later call can therefore return early after an earlier failure. Repeated calls to the current `dispose()` do not constitute resumable cleanup.
-- Resolve [Resource dispose-listener failure semantics](#resource-dispose-listener-failure-semantics) before implementing a retry scheduler. Distinguish "no longer usable" from "all cleanup completed."
+- C0 `Scene.dispose()` and `Resource.dispose()` preserve unfinished cleanup and can resume explicitly. Callers distinguish closed-for-use `disposed` from `cleanupState === 'complete'`.
+- Preserve the implemented [Resource dispose-listener failure semantics](#resource-dispose-listener-failure-semantics) when adding a scheduler. The Engine still needs an explicit queue owner.
 
 ### Required future design
 
-1. Define resumable Scene/Resource cleanup, including progress tracking and the policy for a step that partially succeeds before throwing. Do not repeat completed listener work or decrement a shared Resource's Scene reference count twice. Only explicitly retry-safe work may be retried.
+1. Integrate the C0 resumable Scene/Resource contract without replaying completed tasks or decrementing shared Scene references twice. Only explicitly retry-safe work may be retried; automatic policy still needs classification and attempt limits.
 2. Give failed cleanup work an explicit owner that retains the object and unfinished work, not just its UUID/error. Support failures from several retired Scenes without overwriting earlier cleanup responsibility; define deduplication, retention limits, and overflow behavior.
 3. Define retryable failures, manual versus automatic triggers, a maximum attempt count (including whether the initial attempt counts), and scheduling/backoff. Prevent overlapping or synchronously reentrant attempts; do not busy-loop inside `setScene()` or block rendering while waiting.
 4. Preserve scene handoff boundaries: during replacement, the current Scene remains installed until a valid latest candidate commits. After commit, cleanup failure must neither roll back the new pair nor make the Controller dispose it as a rejected candidate. Explicit clearing/Engine shutdown remain separate operations.
@@ -64,7 +66,7 @@ Before changing `Resource.dispose()`, add focused tests for the chosen ordering,
 
 ### Scope and search marker
 
-This follows the existing Engine scene-cleanup TODO. It is separate from WebGL context restoration retries and does not claim that Renderer/Backend cleanup mechanisms automatically make Scene/Resource cleanup resumable. Candidate-build cancellation cleanup is not silently included; its owner and any integration must be reviewed separately.
+This follows the existing Engine scene-cleanup TODO. It is separate from WebGL context restoration retries and uses C0 resumable cleanup as a prerequisite without claiming that it supplies an Engine queue or scheduler. Candidate-build cancellation cleanup is not silently included; its owner and any integration must be reviewed separately.
 
 ```text
 TODO(scene-dispose-failure-policy)
@@ -157,7 +159,7 @@ TODO(camera-view-matrix-cache)
 
 ## Geometry topology expansion
 
-**Status:** Deferred. The current static Geometry contract supports `triangles`, `lines`, `line-strip`, and `triangle-strip` only.
+**Status:** Deferred. Geometry currently supports `points`, `triangles`, `lines`, `line-strip`, and `triangle-strip`.
 
 ### Trigger
 
@@ -165,7 +167,7 @@ Revisit this item only when a later homework or runtime feature actually require
 
 ### Required implementation scope
 
-Adding `points`, `line-loop`, `triangle-fan`, or another topology requires all of the following changes in the same tested batch:
+Adding `line-loop`, `triangle-fan`, or another topology requires all of the following changes in the same tested batch:
 
 1. extend `PrimitiveTopology`;
 2. define and test its valid `drawCount` rules;
