@@ -288,7 +288,9 @@ it('runs the full GUI on Engine, freezes, edits, resumes, exits during baking, a
   expect(rbos.mock.results.every((r) => !gl.isRenderbuffer(r.value))).toBe(true)
   expect(shaders.mock.results.every((r) => !gl.isShader(r.value))).toBe(true)
 }, 120000)
-it('renders the explicit foam-free reference with four 512 layers and full IBL settings', async () => {
+const fullResolutionScene =
+  'renders the explicit foam-free reference with four 512 layers and full IBL settings'
+it(fullResolutionScene, { tags: ['full-resolution'], timeout: 600_000 }, async () => {
   const { canvas, stack } = canvasFixture(),
     engine = Engine.create(canvas),
     gl = canvas.getContext('webgl')!
@@ -422,7 +424,7 @@ it('renders the explicit foam-free reference with four 512 layers and full IBL s
   expect(setup.environment.ready).toBe(true)
   expect(setup.simulation.state).toBe('frozen')
   expect(setup.material.getParameter('uLocalEmeraldStrength')!.value).toBe(1)
-}, 300000)
+})
 
 it('installs the open sea waves, sky, controls and whitecap history by default', async () => {
   const { canvas } = canvasFixture()

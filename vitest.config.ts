@@ -33,6 +33,9 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'browser',
+          tags: [
+            { name: 'full-resolution', description: 'Full-resolution ocean scene acceptance' }
+          ],
           mode: 'development',
           include: ['tests/browser/**/*.test.ts', 'tests/e2e/**/*.test.ts'],
           browser: {

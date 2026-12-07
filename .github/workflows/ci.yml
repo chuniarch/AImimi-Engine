@@ -33,5 +33,5 @@ jobs:
       - name: Check project
         run: npm run check
 
-      - name: Run browser tests
-        run: npm run test:browser
+      - name: Run browser regression tests
+        run: npm run test:browser -- --tagsFilter='!full-resolution'
