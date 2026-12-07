@@ -1,7 +1,7 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { page } from 'vitest/browser'
 import { Engine } from '@/engine'
-import { readReferenceFrame } from '../../fixtures/readReferenceFrame'
+import { legacySceneFramePrefix, readReferenceFrame } from '../../fixtures/readReferenceFrame'
 import { Mesh } from '@/rendering/scene/Mesh'
 import { DataTexture2D } from '@/rendering/resources/Texture2D'
 import { createHW4Scene } from '@/scenes/games202/hw4/createHW4Scene'
@@ -111,12 +111,13 @@ it('matches legacy rendering for all ten real ball models at the front and orbit
       ]
     ]
   ] as const
+  const framePrefix = legacySceneFramePrefix(gl, 'hw4')
   const poses = await Promise.all(
     [0, 0.2].map(async (yaw, i) => ({
       yaw,
       position: [30 + 80 * Math.sin(yaw), 0, 80 * Math.cos(yaw)] as const,
       centers: referenceCenters[i]!,
-      old: await readReferenceFrame('hw4-' + yaw, width, height)
+      old: await readReferenceFrame(framePrefix + '-' + yaw, width, height)
     }))
   )
   await engine.enterRenderMode()

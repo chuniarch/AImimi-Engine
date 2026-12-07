@@ -1,7 +1,7 @@
 import { expect, it, onTestFinished } from 'vitest'
 import { page } from 'vitest/browser'
 import { Engine } from '@/engine'
-import { readReferenceFrame } from '../../fixtures/readReferenceFrame'
+import { legacySceneFramePrefix, readReferenceFrame } from '../../fixtures/readReferenceFrame'
 import { Mesh } from '@/rendering/scene/Mesh'
 import { createHW3Scene } from '@/scenes/games202/hw3/cave/createHW3Scene'
 
@@ -28,6 +28,7 @@ it('reproduces the visible Cave pixels from both legacy camera poses and renders
     return rgba
   }
   expect([gl.drawingBufferWidth, gl.drawingBufferHeight]).toEqual([width, height])
+  const framePrefix = legacySceneFramePrefix(gl, 'hw3')
   const poses = await Promise.all(
     [0, 0.2].map(async (angle) => {
       const position: [number, number, number] = [
@@ -35,7 +36,11 @@ it('reproduces the visible Cave pixels from both legacy camera poses and renders
         10,
         30 * (Math.cos(angle) - Math.sin(angle))
       ]
-      return { position, angle, before: await readReferenceFrame('hw3-' + angle, width, height) }
+      return {
+        position,
+        angle,
+        before: await readReferenceFrame(framePrefix + '-' + angle, width, height)
+      }
     })
   )
   await engine.enterRenderMode()

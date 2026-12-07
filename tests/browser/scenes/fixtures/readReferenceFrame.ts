@@ -16,3 +16,21 @@ export async function readReferenceFrame(
   if (pixels.length !== width * height * 4) throw new Error('Invalid reference frame size: ' + name)
   return pixels
 }
+
+/**
+ * Captured from the legacy renderer at c62fa90a. Its Cave pass produces
+ * distinct frames on Metal, SwiftShader LLVM and SwiftShader Subzero.
+ * Both software backends share the HW4 reference within the original pixel limits.
+ */
+export function legacySceneFramePrefix(gl: WebGLRenderingContext, scene: 'hw3' | 'hw4'): string {
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const renderer: unknown = info
+    ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
+    : gl.getParameter(gl.RENDERER)
+  if (typeof renderer === 'string' && renderer.includes('SwiftShader')) {
+    if (scene === 'hw4') return 'swiftshader/hw4'
+    if (renderer.includes('Subzero')) return 'swiftshader-subzero/hw3'
+    if (renderer.includes('LLVM')) return 'swiftshader-llvm/hw3'
+  }
+  return scene
+}
