@@ -64,6 +64,22 @@ uniform float uGravity; // 重力加速度 g ≈ 9.81 [m/s²]
 
 #define TWO_PI 6.283185307179586
 
+// INCLUDE phaseRotation.glsl
+
+vec2 wavePhaseRotation(float angle) {
+  // Keep the native large-argument reduction beyond the range of the split below.
+  if (abs(angle) > 65536.0) return vec2(cos(angle), sin(angle));
+
+  float quarterTurns = floor(angle * 0.63661977236758134 + 0.5);
+  // pi/2 = 201/128 + remainder. Subtract the large multiples in integer
+  // units of 1/128 radian so fast-math cannot reassociate this subtraction.
+  float ticks = angle * 128.0;
+  highp int wholeTicks = int(floor(ticks)) - int(quarterTurns) * 201;
+  float residual = (float(wholeTicks) + fract(ticks)) / 128.0
+                 - quarterTurns * 0.00048382679489661923;
+  return phaseRotation(quarterTurns, residual);
+}
+
 void main() {
   // ============================================================
   // 1) UV → 频域 (kx, kz) 坐标
@@ -99,8 +115,9 @@ void main() {
     omega = floor(omega / spacing + 0.5) * spacing;
     phaseTime = mod(uTime, uLoopSeconds);
   }
-  float cosWt = cos(omega * phaseTime);
-  float sinWt = sin(omega * phaseTime);
+  vec2 rotation = wavePhaseRotation(omega * phaseTime);
+  float cosWt = rotation.x;
+  float sinWt = rotation.y;
 
   vec2 h0 = texture2D(uH0, vTexCoord).rg;
   vec2 h0Conj = texture2D(uH0Conj, vTexCoord).rg;

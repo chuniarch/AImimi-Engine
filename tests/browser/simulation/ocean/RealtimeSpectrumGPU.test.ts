@@ -101,6 +101,24 @@ it.each([
     f.dispose()
   }
 })
+it('resolves a single mode after many positive and negative phase rotations', () => {
+  const f = fixture(4)
+  // At (kx, kz) = (1, 0) with g = 1, omega = 1 and pack0 is exp(i * time).
+  f.initial.getH0().set(0, 1, 1, 0)
+  f.initial.getH0Conj().set(0, 1, 0, 0)
+  const owner = new RealtimeSpectrumGPU({ ...f.config, size: 2 * Math.PI, gravity: 1 }, f.initial)
+  try {
+    for (const time of [-65536, -8192.125, 8192.125, 65536]) {
+      const [height] = owner.generateAtTime(f.backend, time)
+      const pixels = f.read(readGPUComplexTexture(f.backend, height))
+      expect(Math.abs(pixels[4]! - Math.cos(time))).toBeLessThan(1e-4)
+      expect(Math.abs(pixels[5]! - Math.sin(time))).toBeLessThan(1e-4)
+    }
+  } finally {
+    owner.dispose()
+    f.dispose()
+  }
+})
 it('repeats every packed field after one configured wave cycle while moving within it', () => {
   const f = fixture(8, false, 64)
   const sample = (time: number) =>

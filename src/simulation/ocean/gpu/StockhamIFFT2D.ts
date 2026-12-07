@@ -13,7 +13,10 @@ import { createTextureSamplingBinding } from '@/rendering/resources/TextureSampl
 import { planStockhamIFFT2D } from './planStockhamIFFT2D'
 import { readGPUComplexTexture, type GPUComplexTexture } from './GPUComplexTexture'
 import vertexSource from '@/shaders/water/fftOcean/compute/stockhamIFFT/vertex.vert?raw'
-import fragmentSource from '@/shaders/water/fftOcean/compute/stockhamIFFT/fragment.frag?raw'
+import phaseRotation from '@/shaders/water/fftOcean/compute/phaseRotation.glsl?raw'
+import fragmentTemplate from '@/shaders/water/fftOcean/compute/stockhamIFFT/fragment.frag?raw'
+
+const fragmentSource = fragmentTemplate.replace('// INCLUDE phaseRotation.glsl', phaseRotation)
 
 export interface StockhamIFFT2DOptions {
   readonly size: number
