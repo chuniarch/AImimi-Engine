@@ -145,6 +145,7 @@ it.each([
       const outputs = f.iffts.map((ifft) => ifft.getResult(f.backend))
       expect(new Set(outputs).size).toBe(4)
       let maxError = 0
+      // Keep the complete readback check, but only construct a Vitest assertion on a mismatch.
       for (let signal = 0; signal < 4; signal++) {
         const factor = signal + 1
         const real = new Float64Array(f.N * f.N),
@@ -167,13 +168,21 @@ it.each([
                 ? expected.real[i]!
                 : expected.imag[i]!
               : (channel === 0 ? 2 : -3) * factor
-            const error = Math.abs(actual[4 * i + channel]! - want)
+            const value = actual[4 * i + channel]!
+            const error = Math.abs(value - want)
             maxError = Math.max(maxError, error)
-            expect(Number.isFinite(actual[4 * i + channel])).toBe(true)
-            expect(error).toBeLessThanOrEqual(1e-4 + 1e-5 * Math.abs(want))
+            const tolerance = 1e-4 + 1e-5 * Math.abs(want)
+            if (!Number.isFinite(value) || !(error <= tolerance)) {
+              expect.fail(
+                `signal ${signal}, pixel ${i}, channel ${channel}: expected ${want} ± ${tolerance}, got ${value}`
+              )
+            }
           }
-          expect(actual[4 * i + 2]).toBe(0)
-          expect(actual[4 * i + 3]).toBe(1)
+          const blue = actual[4 * i + 2]
+          const alpha = actual[4 * i + 3]
+          if (!Object.is(blue, 0) || alpha !== 1) {
+            expect.fail(`signal ${signal}, pixel ${i}: expected BA (0, 1), got (${blue}, ${alpha})`)
+          }
         }
       }
       const debug = f.gl.getExtension('WEBGL_debug_renderer_info')
