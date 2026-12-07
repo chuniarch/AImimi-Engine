@@ -4,7 +4,7 @@
 
 import type { Pane } from 'tweakpane'
 import { useTiering } from './hooks/useTiering'
-import { usePersistence } from './hooks/usePersistence'
+import { usePersistence, type PersistenceHook } from './hooks/usePersistence'
 import { usePresets } from './hooks/usePresets'
 import type { FFTOceanGUIDeps } from '@/gui/fftOcean/types/setup-v4'
 import {
@@ -40,13 +40,16 @@ export function setupFFTOceanGUI(
   pane: Pane,
   deps: FFTOceanGUIDeps,
   storageKey = STORAGE_KEY,
-  onPersistenceReady?: (markDirty: () => void) => void,
+  onPersistenceReady?: (
+    markDirty: () => void,
+    saveSnapshot: PersistenceHook['saveSnapshot']
+  ) => void,
   onConfigApplied?: () => void
 ): Pane {
   const persistence = usePersistence(deps.config, storageKey)
   deps.registerCleanup?.(() => persistence.dispose())
   const factory = persistence.snapshot()
-  onPersistenceReady?.(persistence.markDirty)
+  onPersistenceReady?.(persistence.markDirty, persistence.saveSnapshot)
   let refreshing = false
   const tiering = useTiering({
     ...deps,

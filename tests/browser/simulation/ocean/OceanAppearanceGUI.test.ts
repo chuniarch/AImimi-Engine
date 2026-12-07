@@ -149,19 +149,19 @@ function profileFixture() {
 }
 
 describe('Second-group ocean appearance persistence', () => {
-  it('debounces both gain edits, restores them on reopening and keeps the saved appearance on reset', async () => {
+  it('restores saved edits on reopening and persists the baseline when reset after saving', async () => {
     const { open, edit, click, expectGains, gainFields } = profileFixture()
     const before = await open()
-    edit(gainFields[0], '0.6')
+    edit(gainFields[0], '0.75')
     edit(gainFields[1], '0.3')
     edit('大中波起伏增益', '0.6')
     edit('波谷与弱波峰透亮', '0.8')
-    expectGains(before.setup, 0.6, 0.3)
+    expectGains(before.setup, 0.75, 0.3)
     expect(localStorage.getItem(secondGroupKey)).toBeNull()
     await vi.waitFor(() => expect(localStorage.getItem(secondGroupKey)).not.toBeNull(), 1500)
     const saved = localStorage.getItem(secondGroupKey)!
     expect(JSON.parse(saved).materialConfig).toMatchObject({
-      shortWaveGeometryStrength: expect.closeTo(0.6),
+      shortWaveGeometryStrength: expect.closeTo(0.75),
       shortWaveNormalStrength: expect.closeTo(0.3),
       longWaveHeightStrength: expect.closeTo(0.6),
       localEmeraldStrength: expect.closeTo(0.8)
@@ -169,14 +169,32 @@ describe('Second-group ocean appearance persistence', () => {
 
     before.gui.dispose()
     const reopened = await open()
-    expectGains(reopened.setup, 0.6, 0.3)
+    expectGains(reopened.setup, 0.75, 0.3)
     expect(reopened.setup.material.getParameter('uLongWaveHeightStrength')!.value).toBeCloseTo(0.6)
     expect(reopened.setup.material.getParameter('uLocalEmeraldStrength')!.value).toBeCloseTo(0.8)
     click('Reset ocean appearance')
     expectGains(reopened.setup, 0.25, 0.5)
     expect(reopened.setup.material.getParameter('uLongWaveHeightStrength')!.value).toBe(0.75)
     expect(reopened.setup.material.getParameter('uLocalEmeraldStrength')!.value).toBe(1)
-    expect(localStorage.getItem(secondGroupKey)).toBe(saved)
+    expect(
+      JSON.parse(localStorage.getItem(secondGroupKey)!).materialConfig.shortWaveGeometryStrength
+    ).toBe(0.25)
+    reopened.gui.dispose()
+    expectGains((await open()).setup, 0.25, 0.5)
+  })
+
+  it('persists the baseline when reset before a pending edit is saved', async () => {
+    const { open, edit, click, expectGains, gainFields } = profileFixture()
+    const before = await open()
+    edit(gainFields[0], '0.75')
+    expectGains(before.setup, 0.75, 0.5)
+    expect(localStorage.getItem(secondGroupKey)).toBeNull()
+    click('Reset ocean appearance')
+    expect(
+      JSON.parse(localStorage.getItem(secondGroupKey)!).materialConfig.shortWaveGeometryStrength
+    ).toBe(0.25)
+    before.gui.dispose()
+    expectGains((await open()).setup, 0.25, 0.5)
   })
 
   it('restores the factory UI and uniforms and cancels a pending save on factory reset', async () => {

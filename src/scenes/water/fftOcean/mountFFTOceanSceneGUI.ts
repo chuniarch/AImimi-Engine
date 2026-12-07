@@ -128,7 +128,8 @@ export function mountFFTOceanSceneGUI(
         restoringAppearance = wasRestoring
       }
     }
-    let saveAppearance = (): void => {}
+    let scheduleAppearanceSave = (): void => {}
+    let saveDaylightBaseline = (): void => {}
     const gainConfig = fftOceanConfig.materialConfig
     const pushGains = (): void => {
       gainConfig.longWaveHeightStrength ??= filtered ? 0.75 : 1
@@ -158,8 +159,9 @@ export function mountFFTOceanSceneGUI(
         : filtered
           ? 'fftOcean.gui.second-group.v2.snapshot'
           : undefined,
-      (markDirty) => {
-        saveAppearance = markDirty
+      (markDirty, saveSnapshot) => {
+        scheduleAppearanceSave = markDirty
+        saveDaylightBaseline = () => saveSnapshot(daylightPreset)
       },
       pushGains
     )
@@ -368,7 +370,7 @@ export function mountFFTOceanSceneGUI(
       binding.on('change', () => {
         if (closed || restoringAppearance) return
         pushGains()
-        saveAppearance()
+        scheduleAppearanceSave()
       })
     /** 仅改变斜率变化对镜面宽度的贡献；0 和 1 用于同一帧的直接对照。 */
     opticsFolder.addBinding(optics, 'slopeVarianceStrength', {
@@ -402,7 +404,7 @@ export function mountFFTOceanSceneGUI(
     /**
      * 显式恢复本轮海面外观起点，供已有 localStorage 参数的浏览器使用。
      * @remarks
-     * 不删除用户保存的配置；显式恢复日光参数并重建四层频谱，因此会重启泡沫历史。
+     * 恢复日光参数并重建四层频谱，重启泡沫历史，并将恢复后的参数保存到当前场景存档。
      * 普通材质滑块仍只修改 uniform；只有主动按此按钮才执行整套外观恢复。
      */
     const restoreDaylightBaseline = (): void => {
@@ -438,6 +440,7 @@ export function mountFFTOceanSceneGUI(
       pushOpticsUniforms()
       if (playback.state !== 'live') playback.freezeAt(study.baselineTime)
       refreshControls()
+      saveDaylightBaseline()
     }
     opticsFolder.addButton({ title: 'Reset ocean appearance' }).on('click', () => {
       if (closed) return

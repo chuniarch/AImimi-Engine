@@ -18,7 +18,19 @@ import {
 export function usePersistence(config: FFTOceanConfig, storageKey: string, debounceMs = 300) {
   let timer: ReturnType<typeof setTimeout> | null = null
   let disposed = false
+  function saveSnapshot(snapshot?: FFTOceanSnapshot): void {
+    if (disposed) return
+    if (timer !== null) clearTimeout(timer)
+    timer = null
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(snapshot ?? takeFFTOceanSnapshot(config)))
+    } catch (error) {
+      console.warn('[usePersistence] save failed:', error)
+    }
+  }
+
   return {
+    saveSnapshot,
     dispose(): void {
       disposed = true
       if (timer !== null) clearTimeout(timer)
@@ -48,14 +60,7 @@ export function usePersistence(config: FFTOceanConfig, storageKey: string, debou
     markDirty(): void {
       if (disposed) return
       if (timer !== null) clearTimeout(timer)
-      timer = setTimeout(() => {
-        timer = null
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(takeFFTOceanSnapshot(config)))
-        } catch (error) {
-          console.warn('[usePersistence] save failed:', error)
-        }
-      }, debounceMs)
+      timer = setTimeout(saveSnapshot, debounceMs)
     },
 
     /** Reset / Clear 用 */
