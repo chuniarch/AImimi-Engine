@@ -3,28 +3,30 @@ import { mountOrbitCameraInput } from '@/rendering/controls/mountOrbitCameraInpu
 import { loadHW2Scene, type HW2GUIOptions } from '@/scenes/games202/hw2/loadHW2Scene'
 import type { HomeworkEntry } from './HomeworkEntry'
 import type { Games202SessionContext } from './Games202SessionContext'
-import { mountDatGUI, unmountDatGUI } from '../_shared/mountGUI'
+import { mountPane, unmountPane } from '../_shared/mountGUI'
 import { Games202SceneSwitcher, HOMEWORK_NAMES, type HomeworkName } from './Games202SceneSwitcher'
 
 /**
- * dat.GUI 适配层。HW2 业务入口只定义 mount seam，不 import dat.GUI。
+ * HW2 面板将预设选择交给作业会话。
  *
  * 异步失败交给根 GUI 报告；销毁后的迟到回调不更新已卸载面板。
  */
 function mountHW2GUI(options: HW2GUIOptions, reportFailure: (error: unknown) => void): () => void {
-  const gui = mountDatGUI()
+  const gui = mountPane()
   let closed = false
   let version = 0
   const state = { preset: options.initialLabel, status: '默认加载进度见根面板' }
 
   try {
-    const folder = gui.addFolder('HW2 / Mary / PRT')
+    const folder = gui.addFolder({ title: 'HW2 / Mary / PRT' })
 
     // “请求预设”并不宣称这一项已经显示；新请求失败时旧场景仍可能在显示。
     folder
-      .add(state, 'preset', [...options.labels])
-      .name('请求预设')
-      .onChange((label: string) => {
+      .addBinding(state, 'preset', {
+        label: '请求预设',
+        options: options.labels.map((label) => ({ text: label, value: label }))
+      })
+      .on('change', ({ value: label }) => {
         if (closed) return
 
         const request = ++version
@@ -47,11 +49,10 @@ function mountHW2GUI(options: HW2GUIOptions, reportFailure: (error: unknown) => 
         )
       })
 
-    folder.add(state, 'status').name('预设请求状态').listen()
-    folder.open()
+    folder.addBinding(state, 'status', { label: '预设请求状态', readonly: true })
   } catch (error) {
     try {
-      unmountDatGUI(gui)
+      unmountPane(gui)
     } catch (cleanupError) {
       throw new AggregateError([error, cleanupError], 'HW2 GUI mount and rollback failed')
     }
@@ -62,7 +63,7 @@ function mountHW2GUI(options: HW2GUIOptions, reportFailure: (error: unknown) => 
   return () => {
     closed = true
     version += 1
-    unmountDatGUI(gui)
+    unmountPane(gui)
   }
 }
 
@@ -110,7 +111,7 @@ function leaveRenderModeAfterFailedEntry(
 export async function setupGames202HWSceneGUI(
   ctx: Games202SessionContext
 ): Promise<() => Promise<void>> {
-  const gui = mountDatGUI()
+  const gui = mountPane()
   const initialHomework: HomeworkName = 'HW2'
   const state: { scene: HomeworkName; status: string; error: string } = {
     scene: initialHomework,
@@ -230,42 +231,49 @@ export async function setupGames202HWSceneGUI(
   )
 
   try {
-    const folder = gui.addFolder('switch scenes')
+    const folder = gui.addFolder({ title: 'switch scenes' })
 
-    folder
-      .add(state, 'scene', [...HOMEWORK_NAMES])
-      .listen()
-      .onChange((name: HomeworkName) => {
-        if (closed) return
+    const selection = folder.addBinding(state, 'scene', {
+      options: HOMEWORK_NAMES.map((name) => ({ text: name, value: name }))
+    })
+    let restoringSelection = false
+    selection.on('change', ({ value: name }) => {
+      if (closed || restoringSelection) return
 
-        const request = ++requestVersion
-        state.status = '正在加载 ' + name
-        state.error = ''
+      const request = ++requestVersion
+      state.status = '正在加载 ' + name
+      state.error = ''
 
-        void switcher.switchTo(name).then(
-          () => {
-            if (!closed && request === requestVersion) {
-              state.status = name + ' 会话已打开'
-            }
-          },
-          (error: unknown) => {
-            if (closed || request !== requestVersion) return
-            if (switcher.activeName) {
-              state.scene = switcher.activeName
-            }
-            reportFailure(error)
-            state.status = name + ' 加载失败'
+      void switcher.switchTo(name).then(
+        () => {
+          if (!closed && request === requestVersion) {
+            state.status = name + ' 会话已打开'
           }
-        )
-      })
+        },
+        (error: unknown) => {
+          if (closed || request !== requestVersion) return
+          if (switcher.activeName) {
+            state.scene = switcher.activeName
+            // refresh 同步发出 change；回显当前会话时不要再次进入 HW2。
+            restoringSelection = true
+            try {
+              selection.refresh()
+            } finally {
+              restoringSelection = false
+            }
+          }
+          reportFailure(error)
+          state.status = name + ' 加载失败'
+        }
+      )
+    })
 
-    folder.add(state, 'status').listen()
-    folder.add(state, 'error').listen()
-    folder.open()
+    folder.addBinding(state, 'status', { readonly: true })
+    folder.addBinding(state, 'error', { readonly: true })
   } catch (error) {
     // 尚未启动任何 loader，仅需回滚根 GUI。
     try {
-      unmountDatGUI(gui)
+      unmountPane(gui)
     } catch (cleanupError) {
       throw new AggregateError([error, cleanupError], 'Games202 GUI mount and rollback failed')
     }
@@ -307,7 +315,7 @@ export async function setupGames202HWSceneGUI(
 
     if (!guiUnmounted) {
       try {
-        unmountDatGUI(gui)
+        unmountPane(gui)
         guiUnmounted = true
       } catch (error) {
         errors.push(error)

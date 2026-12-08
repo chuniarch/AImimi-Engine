@@ -15,8 +15,8 @@ const ports = vi.hoisted(() => ({
   error: vi.fn()
 }))
 vi.mock('@/gui/_shared/mountGUI', () => ({
-  mountDatGUI: ports.mount,
-  unmountDatGUI: ports.unmount
+  mountPane: ports.mount,
+  unmountPane: ports.unmount
 }))
 vi.mock('@/rendering/controls/mountOrbitCameraInput', () => ({
   mountOrbitCameraInput: ports.orbit
@@ -36,14 +36,13 @@ function fixture() {
   let options: readonly string[] = []
   const panel = {
     addFolder: () => panel,
-    open: () => undefined,
-    add: (_object: unknown, key: string, values?: unknown) => {
-      if (key === 'scene') options = values as readonly string[]
+    refresh: () => undefined,
+    addBinding: (_object: unknown, key: string, params?: { options?: { value: string }[] }) => {
+      if (key === 'scene') options = params?.options?.map((option) => option.value) ?? []
       const controller = {
-        name: () => controller,
-        listen: () => controller,
-        onChange: (callback: (value: number | string) => void) => {
-          callbacks.set(key, callback)
+        refresh: () => undefined,
+        on: (_event: 'change', callback: (event: { value: number | string }) => void) => {
+          callbacks.set(key, (value) => callback({ value }))
           return controller
         }
       }

@@ -1,48 +1,51 @@
 import type { DirectionalLight } from '@/rendering/scene/lights/DirectionalLight'
-import { mountDatGUI, unmountDatGUI } from '../_shared/mountGUI'
+import { mountPane, unmountPane } from '../_shared/mountGUI'
 
 export function mountHW3LightGUI(light: DirectionalLight): () => void {
-  const gui = mountDatGUI()
+  const gui = mountPane()
   let active = true
   try {
-    const folder = gui.addFolder('HW3 Cave Light')
+    const folder = gui.addFolder({ title: 'HW3 Cave Light' })
     const [x, y, z] = light.transform.position
     const state = {
       x,
       y,
       z,
-      color: light.colorLinear.map((v) => Math.round(255 * v)),
+      color: { r: light.colorLinear[0], g: light.colorLinear[1], b: light.colorLinear[2] },
       intensity: light.intensity,
       castShadow: light.castShadow
     }
     for (const axis of ['x', 'y', 'z'] as const) {
       folder
-        .add(state, axis, axis === 'y' ? 0 : -100, 100)
-        .name('pos' + axis.toUpperCase())
-        .onChange(() => {
+        .addBinding(state, axis, {
+          min: axis === 'y' ? 0 : -100,
+          max: 100,
+          label: 'pos' + axis.toUpperCase()
+        })
+        .on('change', () => {
           if (active) light.transform.setPosition([state.x, state.y, state.z])
         })
     }
-    folder.addColor(state, 'color').onChange(([r, g, b]: number[]) => {
-      if (active) light.setColorLinear([r! / 255, g! / 255, b! / 255])
-    })
-    folder.add(state, 'intensity', 0, 20).onChange((value: number) => {
+    folder
+      .addBinding(state, 'color', { color: { type: 'float' } })
+      .on('change', ({ value: { r, g, b } }) => {
+        if (active) light.setColorLinear([r, g, b])
+      })
+    folder.addBinding(state, 'intensity', { min: 0, max: 20 }).on('change', ({ value }) => {
       if (active) light.setIntensity(value)
     })
     folder
-      .add(state, 'castShadow')
-      .name('硬阴影')
-      .onChange((enabled: boolean) => {
+      .addBinding(state, 'castShadow', { label: '硬阴影' })
+      .on('change', ({ value: enabled }) => {
         if (active) light.castShadow = enabled
       })
-    folder.open()
   } catch (error) {
     active = false
-    unmountDatGUI(gui)
+    unmountPane(gui)
     throw error
   }
   return () => {
     active = false
-    unmountDatGUI(gui)
+    unmountPane(gui)
   }
 }

@@ -1,7 +1,6 @@
 import '@/styles/main.css'
 import '@/styles/gui-stack.css'
 import '@/styles/tweakpane-theme.css'
-import '@/styles/datgui-theme.css'
 import { Engine } from './engine'
 import { mountOceanLoadingScreen } from './ui/mountOceanLoadingScreen'
 import { mountRootSceneToggle, readRootScene } from './ui/mountRootSceneToggle'

@@ -1,4 +1,4 @@
-import { mountDatGUI, unmountDatGUI } from '../_shared/mountGUI'
+import { mountPane, unmountPane } from '../_shared/mountGUI'
 import { loadHW1Scene } from '@/scenes/games202/hw1/loadHW1Scene'
 import type { HW1SceneBuildResult } from '@/scenes/games202/hw1/createHW1Scene'
 import type { HomeworkEntry } from './HomeworkEntry'
@@ -15,7 +15,7 @@ function mountHW1GUI(
   result: HW1SceneBuildResult,
   reportFailure: (error: unknown) => void
 ): () => void {
-  const gui = mountDatGUI()
+  const gui = mountPane()
   let closed = false
   const { light, shadow } = result
   const state = {
@@ -35,43 +35,33 @@ function mountHW1GUI(
     state.intensity = light.intensity
     state.castShadow = light.castShadow
     state.bias = shadow.settings.bias
+    gui.refresh()
   }
   try {
-    const folder = gui.addFolder('HW1 / Mary + Floor / Hard Shadow')
+    const folder = gui.addFolder({ title: 'HW1 / Mary + Floor / Hard Shadow' })
     folder
-      .add(state, 'lightX', -100, 100)
-      .name('灯光 X')
-      .listen()
-      .onChange((x: number) =>
+      .addBinding(state, 'lightX', { label: '灯光 X', min: -100, max: 100 })
+      .on('change', ({ value: x }) =>
         update(() => {
           const [, y, z] = light.transform.position
           light.transform.setPosition([x, y, z])
         })
       )
     folder
-      .add(state, 'intensity', 0, 5)
-      .name('光照强度')
-      .listen()
-      .onChange((value: number) => update(() => light.setIntensity(value)))
+      .addBinding(state, 'intensity', { label: '光照强度', min: 0, max: 5 })
+      .on('change', ({ value: value }) => update(() => light.setIntensity(value)))
+    folder.addBinding(state, 'castShadow', { label: '硬阴影' }).on('change', ({ value: value }) =>
+      update(() => {
+        light.castShadow = value
+      })
+    )
     folder
-      .add(state, 'castShadow')
-      .name('硬阴影')
-      .listen()
-      .onChange((value: boolean) =>
-        update(() => {
-          light.castShadow = value
-        })
-      )
-    folder
-      .add(state, 'bias', 0, 0.01)
-      .name('深度 bias')
-      .listen()
-      .onChange((value: number) => update(() => shadow.setBias(value)))
-    folder.open()
+      .addBinding(state, 'bias', { label: '深度 bias', min: 0, max: 0.01 })
+      .on('change', ({ value: value }) => update(() => shadow.setBias(value)))
   } catch (error) {
     closed = true
     try {
-      unmountDatGUI(gui)
+      unmountPane(gui)
     } catch (cleanupError) {
       throw new AggregateError([error, cleanupError], 'HW1 GUI mount and rollback failed')
     }
@@ -79,7 +69,7 @@ function mountHW1GUI(
   }
   return () => {
     closed = true
-    unmountDatGUI(gui)
+    unmountPane(gui)
   }
 }
 

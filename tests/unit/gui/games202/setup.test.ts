@@ -25,8 +25,8 @@ const ports = vi.hoisted(() => ({
 }))
 
 vi.mock('@/gui/_shared/mountGUI', () => ({
-  mountDatGUI: ports.mount,
-  unmountDatGUI: ports.unmount
+  mountPane: ports.mount,
+  unmountPane: ports.unmount
 }))
 
 vi.mock('@/scenes/games202/hw1/loadHW1Scene', () => ({
@@ -88,28 +88,27 @@ describe('Games202 GUI wiring', () => {
 
     const panel = {
       addFolder: () => panel,
-      open: () => undefined,
+      refresh: () => undefined,
 
-      add: (object: unknown, property: string) => {
+      addBinding: (object: unknown, property: string) => {
         if (property === 'scene') {
           state = object as typeof state
         }
 
         const control = {
-          onChange: (callback: (name: string) => void) => {
+          on: (_event: 'change', callback: (event: { value: unknown }) => void) => {
             if (property === 'scene') {
-              select = callback
+              select = (value) => callback({ value })
             }
             controls.set(property, {
               object: object as Record<string, unknown>,
-              change: callback as (value: unknown) => void
+              change: (value) => callback({ value })
             })
 
             return control
           },
 
-          listen: () => control,
-          name: () => control
+          refresh: () => undefined
         }
 
         return control

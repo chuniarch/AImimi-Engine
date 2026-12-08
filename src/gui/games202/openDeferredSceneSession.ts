@@ -1,4 +1,4 @@
-import { mountDatGUI, unmountDatGUI } from '@/gui/_shared/mountGUI'
+import { mountPane, unmountPane } from '@/gui/_shared/mountGUI'
 import { mountOrbitCameraInput } from '@/rendering/controls/mountOrbitCameraInput'
 import type { DirectionalLight } from '@/rendering/scene/lights/DirectionalLight'
 import { loadDeferredScene } from '@/scenes/games202/deferred/loadDeferredScene'
@@ -25,12 +25,12 @@ function mountLightGUI(
   reportFailure: (error: unknown) => void,
   registerCleanup: (task: CleanupTask) => void
 ): void {
-  const gui = mountDatGUI()
+  const gui = mountPane()
   let closed = false
   const task: CleanupTask = {
     run: () => {
       closed = true
-      unmountDatGUI(gui)
+      unmountPane(gui)
     },
     done: false
   }
@@ -46,25 +46,21 @@ function mountLightGUI(
     }
     state.intensity = light.intensity
     state.lightX = light.transform.position[0]
+    gui.refresh()
   }
   try {
-    const folder = gui.addFolder('Deferred / Lambert / Floor + Box')
+    const folder = gui.addFolder({ title: 'Deferred / Lambert / Floor + Box' })
     folder
-      .add(state, 'intensity', 0, 5)
-      .name('光照强度')
-      .listen()
-      .onChange((value: number) => update(() => light.setIntensity(value)))
+      .addBinding(state, 'intensity', { label: '光照强度', min: 0, max: 5 })
+      .on('change', ({ value: value }) => update(() => light.setIntensity(value)))
     folder
-      .add(state, 'lightX', -8, 8)
-      .name('灯光 X')
-      .listen()
-      .onChange((x: number) =>
+      .addBinding(state, 'lightX', { label: '灯光 X', min: -8, max: 8 })
+      .on('change', ({ value: x }) =>
         update(() => {
           const [, y, z] = light.transform.position
           light.transform.setPosition([x, y, z])
         })
       )
-    folder.open()
   } catch (error) {
     closed = true
     try {
