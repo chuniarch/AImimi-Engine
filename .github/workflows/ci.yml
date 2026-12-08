@@ -35,3 +35,13 @@ jobs:
 
       - name: Run browser regression tests
         run: npm run test:browser -- --tagsFilter='!full-resolution'
+
+  deploy-pages:
+    name: Publish GitHub Pages
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev-dual-webgl-backend-refactor'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml

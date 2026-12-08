@@ -1,19 +1,12 @@
 name: Deploy to GitHub Pages
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+  workflow_call:
 
 jobs:
   deploy:
     name: Build and deploy
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     environment:
       name: github-pages
@@ -21,10 +14,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22.23.1'
           cache: npm
@@ -32,17 +25,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Check and build
-        run: npm run check
-
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v4
+        uses: actions/configure-pages@v5
 
-      - name: Upload build artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Build site
+        run: npm run build
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist
 
-      - name: Deploy
+      - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4
