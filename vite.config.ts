@@ -152,7 +152,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
           // 不设置 drop_console：保证 Logger 的生产日志能够输出
         }
       },
-      sourcemap: true,
+      sourcemap: process.env.ANALYZE === 'true',
       emptyOutDir: true
     }
   }
