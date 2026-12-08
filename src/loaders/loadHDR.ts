@@ -1,7 +1,4 @@
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js'
-import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js'
-import { DataTexture } from 'three'
-import * as THREE from 'three'
+import { FloatType, type DataTexture } from 'three'
 import { EngineRunningError } from '@/errors/EngineError/EngineRunningError'
 import { ResourceLoadError } from '@/errors/EngineError/ResourceError/ResourceLoadError'
 import type { HDRConfig } from './types/loadHDR'
@@ -43,15 +40,17 @@ export async function loadHDR(config: HDRConfig): Promise<DataTexture> {
 }
 
 async function loadEXR(path: string): Promise<DataTexture> {
+  const { EXRLoader } = await import('three/addons/loaders/EXRLoader.js')
   const loader = new EXRLoader()
-  loader.setDataType(THREE.FloatType)
+  loader.setDataType(FloatType)
   const dataTexture = await loader.loadAsync(path)
   return dataTexture
 }
 
 async function loadRGBE(path: string): Promise<DataTexture> {
+  const { RGBELoader } = await import('three/addons/loaders/RGBELoader.js')
   const loader = new RGBELoader()
-  loader.setDataType(THREE.FloatType)
+  loader.setDataType(FloatType)
   const dataTexture = await loader.loadAsync(path)
   return dataTexture
 }
