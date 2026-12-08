@@ -15,12 +15,22 @@ export type HomeworkName = (typeof HOMEWORK_NAMES)[number]
  * 尚未开始的过期选择可以跳过；已开始的 loader 必须完成并清理，不能假装取消。
  * 四个作业的 loader 立即交还会话 disposer，不把默认资产加载放进这个队列。
  */
+type PrepareScene = (
+  name: HomeworkName
+) => Promise<() => Promise<SceneDisposer>> | (() => Promise<SceneDisposer>)
+
 export class Games202SceneSwitcher {
-  private readonly load: (name: HomeworkName) => Promise<SceneDisposer>
+  private readonly prepare: PrepareScene
   private readonly beforeLoad: () => void
 
   /** 队列尾永远恢复为 fulfilled；单次操作的原始 rejection 仍交给调用方。 */
   private tail: Promise<void> = Promise.resolve()
+
+  private installedName: HomeworkName | null = null
+
+  get activeName(): HomeworkName | null {
+    return this.installedName
+  }
 
   private generation = 0
   private closed = false
@@ -32,11 +42,11 @@ export class Games202SceneSwitcher {
   private loadFailure: { readonly cause: unknown } | null = null
 
   /**
-   * @param load - 返回当前作业清理句柄；四个作业均不在此等待 session.ready。
+   * @param prepare - 先取得作业入口；返回的函数在串行交接时才打开会话。
    * @param beforeLoad - 上一项清理成功后，检查 Engine 是否允许打开下一项。
    */
-  constructor(load: (name: HomeworkName) => Promise<SceneDisposer>, beforeLoad: () => void) {
-    this.load = load
+  constructor(prepare: PrepareScene, beforeLoad: () => void) {
+    this.prepare = prepare
     this.beforeLoad = beforeLoad
   }
 
@@ -51,6 +61,14 @@ export class Games202SceneSwitcher {
     }
 
     const generation = ++this.generation
+    // 下载不占用交接队列；失败时旧场景仍持有设备。
+    let open: () => Promise<SceneDisposer>
+    try {
+      open = await this.prepare(name)
+    } catch (error) {
+      if (this.isCurrent(generation)) throw error
+      return
+    }
 
     return this.enqueue(async () => {
       if (!this.isCurrent(generation)) return
@@ -70,7 +88,7 @@ export class Games202SceneSwitcher {
       let next: SceneDisposer
 
       try {
-        next = await this.load(name)
+        next = await open()
       } catch (cause) {
         // 不能凭一个 reject 推断旧 loader 已回滚 GUI、pass 和 GPU 半成品。
         this.loadFailure = { cause }
@@ -79,9 +97,7 @@ export class Games202SceneSwitcher {
 
       this.activeDisposer = next
 
-      if (!this.isCurrent(generation)) {
-        this.disposeActive()
-      }
+      this.installedName = name
     })
   }
 
@@ -106,6 +122,7 @@ export class Games202SceneSwitcher {
 
     dispose()
     this.activeDisposer = null
+    this.installedName = null
   }
 
   private isCurrent(generation: number): boolean {

@@ -7,11 +7,6 @@ import { mountOceanLoadingScreen } from './ui/mountOceanLoadingScreen'
 import { mountRootSceneToggle, readRootScene } from './ui/mountRootSceneToggle'
 import { EngineInitializationError } from './errors/EngineError/EngineInitializationError'
 
-import { loadNavySeaScene } from './scenes/water/fftOcean/navySea/loadScene'
-import { loadOpenSeaScene } from './scenes/water/fftOcean/openSea/loadScene'
-import { loadSwellSeaScene } from './scenes/water/fftOcean/swellSea/loadScene'
-import { loadGames202Scenes } from './scenes/games202/loadGames202Scene'
-
 let titleEle = document.querySelector('head title')
 if (!titleEle) {
   titleEle = document.createElement('title')
@@ -56,14 +51,15 @@ async function startScene(canvas: HTMLCanvasElement) {
     import.meta.hot?.dispose(unsubscribe)
   }
   if (scene === 'games202') {
+    const { loadGames202Scenes } = await import('./scenes/games202/loadGames202Scene')
     await engine.loadScene(loadGames202Scenes)
   } else {
-    const oceanLoaders = {
-      ocean: loadOpenSeaScene,
-      'ocean-swell': loadSwellSeaScene,
-      'ocean-navy': loadNavySeaScene
-    }
-    await engine.loadScene(async (context) => oceanLoaders[scene](context, loading?.update))
+    const loadOcean = await (scene === 'ocean'
+      ? import('./scenes/water/fftOcean/openSea/loadScene').then((m) => m.loadOpenSeaScene)
+      : scene === 'ocean-swell'
+        ? import('./scenes/water/fftOcean/swellSea/loadScene').then((m) => m.loadSwellSeaScene)
+        : import('./scenes/water/fftOcean/navySea/loadScene').then((m) => m.loadNavySeaScene))
+    await engine.loadScene(async (context) => loadOcean(context, loading?.update))
   }
   engine.start()
 }

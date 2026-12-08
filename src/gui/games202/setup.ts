@@ -1,97 +1,10 @@
-import { openDeferredSceneSession } from '@/gui/games202/openDeferredSceneSession'
-import { mountHW3LightGUI } from './mountHW3LightGUI'
 import { logger } from '@/logging/Logger'
 import { mountOrbitCameraInput } from '@/rendering/controls/mountOrbitCameraInput'
-import { loadHW1Scene } from '@/scenes/games202/hw1/loadHW1Scene'
-import type { HW1SceneBuildResult } from '@/scenes/games202/hw1/createHW1Scene'
 import { loadHW2Scene, type HW2GUIOptions } from '@/scenes/games202/hw2/loadHW2Scene'
-import { loadHW3BackendScene } from '@/scenes/games202/hw3/cave/loadHW3BackendScene'
-import { loadHW4BackendScene } from '@/scenes/games202/hw4/loadHW4BackendScene'
-import { CAVE_SCENE_CONFIG_GBUFFER } from '@/scenes/games202/hw3/cave/_config/caveSceneConfig'
-import { BALL_SCENE_CONFIG } from '@/scenes/games202/hw4/_config/ballSceneConfig'
+import type { HomeworkEntry } from './HomeworkEntry'
 import type { Games202SessionContext } from './Games202SessionContext'
 import { mountDatGUI, unmountDatGUI } from '../_shared/mountGUI'
 import { Games202SceneSwitcher, HOMEWORK_NAMES, type HomeworkName } from './Games202SceneSwitcher'
-
-/**
- * 借用已安装的 HW1 光源；控件只修改下一帧提取的数据，不直接修改共享参数块或 GL。
- *
- * @remarks
- * [DESIGN-WEIGHT:2][hw1-controls-frame-input]
- * 只开放灯的 X 位置，保留 Y=80/Z=80，避免 GUI 把视线调到与 up 平行。
- * 本批只有 RGBA 硬阴影，不显示尚未迁移的 PCF/PCSS 选项。
- */
-function mountHW1GUI(
-  result: HW1SceneBuildResult,
-  reportFailure: (error: unknown) => void
-): () => void {
-  const gui = mountDatGUI()
-  let closed = false
-  const { light, shadow } = result
-  const state = {
-    lightX: light.transform.position[0],
-    intensity: light.intensity,
-    castShadow: light.castShadow,
-    bias: shadow.settings.bias
-  }
-  const update = (action: () => void): void => {
-    if (closed) return
-    try {
-      action()
-    } catch (error) {
-      reportFailure(error)
-    }
-    state.lightX = light.transform.position[0]
-    state.intensity = light.intensity
-    state.castShadow = light.castShadow
-    state.bias = shadow.settings.bias
-  }
-  try {
-    const folder = gui.addFolder('HW1 / Mary + Floor / Hard Shadow')
-    folder
-      .add(state, 'lightX', -100, 100)
-      .name('灯光 X')
-      .listen()
-      .onChange((x: number) =>
-        update(() => {
-          const [, y, z] = light.transform.position
-          light.transform.setPosition([x, y, z])
-        })
-      )
-    folder
-      .add(state, 'intensity', 0, 5)
-      .name('光照强度')
-      .listen()
-      .onChange((value: number) => update(() => light.setIntensity(value)))
-    folder
-      .add(state, 'castShadow')
-      .name('硬阴影')
-      .listen()
-      .onChange((value: boolean) =>
-        update(() => {
-          light.castShadow = value
-        })
-      )
-    folder
-      .add(state, 'bias', 0, 0.01)
-      .name('深度 bias')
-      .listen()
-      .onChange((value: number) => update(() => shadow.setBias(value)))
-    folder.open()
-  } catch (error) {
-    closed = true
-    try {
-      unmountDatGUI(gui)
-    } catch (cleanupError) {
-      throw new AggregateError([error, cleanupError], 'HW1 GUI mount and rollback failed')
-    }
-    throw error
-  }
-  return () => {
-    closed = true
-    unmountDatGUI(gui)
-  }
-}
 
 /**
  * dat.GUI 适配层。HW2 业务入口只定义 mount seam，不 import dat.GUI。
@@ -199,7 +112,11 @@ export async function setupGames202HWSceneGUI(
 ): Promise<() => Promise<void>> {
   const gui = mountDatGUI()
   const initialHomework: HomeworkName = 'HW2'
-  const state = { scene: initialHomework, status: '初始化', error: '' }
+  const state: { scene: HomeworkName; status: string; error: string } = {
+    scene: initialHomework,
+    status: '初始化',
+    error: ''
+  }
   let closed = false
   let guiUnmounted = false
   let requestVersion = 0
@@ -217,103 +134,96 @@ export async function setupGames202HWSceneGUI(
     }
   }
 
+  async function openHomework(name: HomeworkName, entry: HomeworkEntry) {
+    const version = requestVersion
+    let active = true
+
+    /**
+     * [DESIGN-WEIGHT:3][engine-render-session-entry]
+     * 先打开新渲染会话，再把 host 交给 HW2；Controller 的 setScene 只复用会话。
+     * 切换器串行交接，本 loader 交回 disposer 之前不会有清场插进来，
+     * 所以这里不处理「会话打开中被清场」。入口失败时还没挂载任何东西，直接传播。
+     */
+    await ctx.engine.enterRenderMode()
+
+    /**
+     * [DESIGN-WEIGHT:3][hw2-orbit-input-lifetime]
+     * 轨道输入挂在入口传入的 canvas 上。
+     * 每次事件查询当前 binding，预设换相机后无需重新挂载 DOM listener。
+     * target 与 createHW2Scene 的初始朝向一致；挂载不会改写初始取景。
+     * 右键沿屏幕平面移动，0.8 是灵敏度倍率；此处不启用阻尼或另建帧循环。
+     */
+    let stopOrbit: () => void
+    try {
+      stopOrbit = mountOrbitCameraInput(
+        ctx.canvas,
+        () => (active && !closed ? (ctx.engine.currentSceneBinding?.camera ?? null) : null),
+        entry.orbit ?? { target: [0, 10, 0], minDistance: 1, maxDistance: 300, panSpeed: 0.8 }
+      )
+    } catch (error) {
+      leaveRenderModeAfterFailedEntry(ctx, error, name)
+    }
+
+    let session: ReturnType<HomeworkEntry['open']>
+    let stopControls: (() => void) | null = null
+    try {
+      session = entry.open(ctx.engine, reportFailure)
+    } catch (error) {
+      active = false
+      stopOrbit()
+      leaveRenderModeAfterFailedEntry(ctx, error, name)
+    }
+
+    // 不 await 默认资源。立即交还退出能力；仅在成功安装且仍活动时挂作业控件。
+    void session.ready
+      .then(() => {
+        if (active && !closed) {
+          stopControls = session.mountControls?.() ?? null
+          if (version !== requestVersion) return
+          state.status = name + ' 默认预设请求结束'
+        }
+      })
+      .catch((error) => {
+        if (active && !closed && version === requestVersion) reportFailure(error)
+      })
+
+    return () => {
+      active = false
+      // 输入先停止，随后即使设备清理失败，也不能再操纵退出中的相机。
+      stopOrbit()
+      if (stopControls !== null) {
+        stopControls()
+        stopControls = null
+      }
+      session.dispose()
+    }
+  }
+
   const switcher = new Games202SceneSwitcher(
     async (name) => {
       switch (name) {
-        case 'HW1':
         case 'HW2':
-        case 'HW3':
-        case 'HW4': {
-          const version = requestVersion
-          let active = true
-
-          /**
-           * [DESIGN-WEIGHT:3][engine-render-session-entry]
-           * 先打开新渲染会话，再把 host 交给 HW2；Controller 的 setScene 只复用会话。
-           * 切换器串行交接，本 loader 交回 disposer 之前不会有清场插进来，
-           * 所以这里不处理「会话打开中被清场」。入口失败时还没挂载任何东西，直接传播。
-           */
-          await ctx.engine.enterRenderMode()
-
-          /**
-           * [DESIGN-WEIGHT:3][hw2-orbit-input-lifetime]
-           * 轨道输入挂在入口传入的 canvas 上。
-           * 每次事件查询当前 binding，预设换相机后无需重新挂载 DOM listener。
-           * target 与 createHW2Scene 的初始朝向一致；挂载不会改写初始取景。
-           * 右键沿屏幕平面移动，0.8 是灵敏度倍率；此处不启用阻尼或另建帧循环。
-           */
-          let stopOrbit: () => void
-          try {
-            stopOrbit = mountOrbitCameraInput(
-              ctx.canvas,
-              () => (active && !closed ? (ctx.engine.currentSceneBinding?.camera ?? null) : null),
-              name === 'HW4' || name === 'HW3'
-                ? {
-                    target:
-                      name === 'HW4'
-                        ? BALL_SCENE_CONFIG.cameraConfig.target
-                        : CAVE_SCENE_CONFIG_GBUFFER.cameraConfig.target,
-                    minDistance: 0.1,
-                    maxDistance: 1000,
-                    rotateSpeed: 0.3,
-                    panSpeed: 0.8
-                  }
-                : { target: [0, 10, 0], minDistance: 1, maxDistance: 300, panSpeed: 0.8 }
-            )
-          } catch (error) {
-            leaveRenderModeAfterFailedEntry(ctx, error, name)
-          }
-
-          let session: { ready: Promise<void>; dispose(): void }
-          let mountControls: () => (() => void) | null = () => null
-          let stopControls: (() => void) | null = null
-          try {
-            if (name === 'HW1') {
-              const hw1 = loadHW1Scene(ctx.engine)
-              session = hw1
-              mountControls = () => hw1.current && mountHW1GUI(hw1.current, reportFailure)
-            } else if (name === 'HW3') {
-              const cave = loadHW3BackendScene(ctx.engine)
-              session = cave
-              mountControls = () => cave.current && mountHW3LightGUI(cave.current.light)
-            } else if (name === 'HW4') {
-              session = loadHW4BackendScene(ctx.engine)
-            } else {
-              session = loadHW2Scene(ctx.engine, (options) => mountHW2GUI(options, reportFailure))
-            }
-          } catch (error) {
-            active = false
-            stopOrbit()
-            leaveRenderModeAfterFailedEntry(ctx, error, name)
-          }
-
-          // 不 await 默认资源。立即交还退出能力；仅在成功安装且仍活动时挂作业控件。
-          void session.ready
-            .then(() => {
-              if (active && !closed && version === requestVersion) {
-                stopControls = mountControls()
-                state.status = name + ' 默认预设请求结束'
-              }
+          return async () =>
+            openHomework(name, {
+              open: (engine) =>
+                loadHW2Scene(engine, (options) => mountHW2GUI(options, reportFailure))
             })
-            .catch((error) => {
-              if (active && !closed && version === requestVersion) reportFailure(error)
-            })
-
-          return () => {
-            active = false
-            // 输入先停止，随后即使设备清理失败，也不能再操纵退出中的相机。
-            stopOrbit()
-            if (stopControls !== null) {
-              stopControls()
-              stopControls = null
-            }
-            session.dispose()
-          }
+        case 'HW1': {
+          const { hw1Entry } = await import('./hw1Entry')
+          return async () => openHomework(name, hw1Entry)
         }
-
-        // 可独立选择的 Lambert 教学场景。
-        case 'Deferred/Lambert':
-          return openDeferredSceneSession(ctx, reportFailure)
+        case 'HW3': {
+          const { hw3Entry } = await import('./hw3Entry')
+          return async () => openHomework(name, hw3Entry)
+        }
+        case 'HW4': {
+          const { hw4Entry } = await import('./hw4Entry')
+          return async () => openHomework(name, hw4Entry)
+        }
+        case 'Deferred/Lambert': {
+          const { openDeferredSceneSession } = await import('./openDeferredSceneSession')
+          return async () => openDeferredSceneSession(ctx, reportFailure)
+        }
       }
     },
     () => ctx.engine.assertSessionClosed()
@@ -322,19 +232,32 @@ export async function setupGames202HWSceneGUI(
   try {
     const folder = gui.addFolder('switch scenes')
 
-    folder.add(state, 'scene', [...HOMEWORK_NAMES]).onChange((name: HomeworkName) => {
-      if (closed) return
+    folder
+      .add(state, 'scene', [...HOMEWORK_NAMES])
+      .listen()
+      .onChange((name: HomeworkName) => {
+        if (closed) return
 
-      const request = ++requestVersion
-      state.status = '切换中'
-      state.error = ''
+        const request = ++requestVersion
+        state.status = '正在加载 ' + name
+        state.error = ''
 
-      void switcher.switchTo(name).then(() => {
-        if (!closed && request === requestVersion) {
-          state.status = name + ' 会话已打开'
-        }
-      }, reportFailure)
-    })
+        void switcher.switchTo(name).then(
+          () => {
+            if (!closed && request === requestVersion) {
+              state.status = name + ' 会话已打开'
+            }
+          },
+          (error: unknown) => {
+            if (closed || request !== requestVersion) return
+            if (switcher.activeName) {
+              state.scene = switcher.activeName
+            }
+            reportFailure(error)
+            state.status = name + ' 加载失败'
+          }
+        )
+      })
 
     folder.add(state, 'status').listen()
     folder.add(state, 'error').listen()

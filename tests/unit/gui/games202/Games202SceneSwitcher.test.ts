@@ -17,6 +17,57 @@ function deferred<T>() {
 }
 
 describe('Games202 scene handoff', () => {
+  it('入口返回 404 时保留当前会话，随后仍可进入其他作业', async () => {
+    const events: string[] = []
+    const switcher = new Games202SceneSwitcher(
+      async (name) => {
+        if (name === 'HW3') throw new Error('HTTP 404')
+        return async () => {
+          events.push('open ' + name)
+          return () => {
+            events.push('close ' + name)
+          }
+        }
+      },
+      () => undefined
+    )
+    await switcher.switchTo('HW2')
+    await expect(switcher.switchTo('HW3')).rejects.toThrow('HTTP 404')
+    expect(switcher.activeName).toBe('HW2')
+    expect(events).toEqual(['open HW2'])
+    await switcher.switchTo('HW4')
+    expect(events).toEqual(['open HW2', 'close HW2', 'open HW4'])
+    await switcher.dispose()
+  })
+
+  it.each(['成功', '失败'])('HW3 入口迟到%s都不会覆盖 HW4', async (outcome) => {
+    const slow = deferred<() => Promise<SceneDisposer>>()
+    const opened: string[] = []
+    const switcher = new Games202SceneSwitcher(
+      (name) =>
+        name === 'HW3'
+          ? slow.promise
+          : async () => {
+              opened.push(name)
+              return () => undefined
+            },
+      () => undefined
+    )
+    await switcher.switchTo('HW2')
+    const late = switcher.switchTo('HW3')
+    await switcher.switchTo('HW4')
+    if (outcome === '失败') slow.reject(new Error('HTTP 404'))
+    else
+      slow.resolve(async () => {
+        opened.push('HW3')
+        return () => undefined
+      })
+    await late
+    expect(switcher.activeName).toBe('HW4')
+    expect(opened).toEqual(['HW2', 'HW4'])
+    await switcher.dispose()
+  })
+
   /**
    * [DESIGN-WEIGHT:3][games202-serialized-handoff]
    *
@@ -29,7 +80,7 @@ describe('Games202 scene handoff', () => {
     const events: string[] = []
 
     const switcher = new Games202SceneSwitcher(
-      async (name) => {
+      (name) => async () => {
         events.push('load ' + name)
 
         if (name === 'HW1') {
@@ -72,7 +123,7 @@ describe('Games202 scene handoff', () => {
     let fail = true
 
     const switcher = new Games202SceneSwitcher(
-      async (name) => {
+      (name) => async () => {
         events.push('load ' + name)
 
         return () => {
@@ -114,7 +165,7 @@ describe('Games202 scene handoff', () => {
     let loads = 0
 
     const switcher = new Games202SceneSwitcher(
-      async () => {
+      () => async () => {
         loads++
         return () => undefined
       },
@@ -137,7 +188,7 @@ describe('Games202 scene handoff', () => {
     let disposed = 0
 
     const switcher = new Games202SceneSwitcher(
-      async () => {
+      () => async () => {
         started.resolve()
         return loading.promise
       },
@@ -173,7 +224,7 @@ describe('Games202 scene handoff', () => {
     let loads = 0
 
     const switcher = new Games202SceneSwitcher(
-      async () => {
+      () => async () => {
         loads++
         throw error
       },
@@ -194,7 +245,7 @@ describe('Games202 scene handoff', () => {
     let nested: Promise<void> | undefined
 
     const switcher = new Games202SceneSwitcher(
-      async (name) => {
+      (name) => async () => {
         loaded.push(name)
 
         return () => {
