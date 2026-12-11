@@ -4,7 +4,7 @@ import { ParticleToGridTransfer } from './ParticleToGridTransfer'
 import { PressureProjection } from './PressureProjection'
 import { FaceField } from './FaceField'
 
-/** 单线程固定步长 CPU 求解器。工作网格可复用；粒子的身份与持久运动状态归原池所有。 */
+/** Single-threaded CPU solver with a fixed time step. The working grid is reusable. The particle pool retains particle identities and persistent motion state. */
 export class FlipSolver3D {
   public readonly grid: MacGrid3D
   private readonly pool: ParticlePool
@@ -26,7 +26,7 @@ export class FlipSolver3D {
       new FaceField(2, nx, ny, nz + 1, w)
     ]
   }
-  /** 每次推进 1/120 秒。发布频率由场景决定，多次子步只需发布最后一个结果。 */
+  /** Advance by 1/120 second. The scene controls the publication rate and only needs to publish the final result after multiple substeps. */
   step() {
     const dt = 1 / 120
     const batch = this.pool.readKinematics()
@@ -60,7 +60,7 @@ export class FlipSolver3D {
         batch.velocities[n + f.axis] = 0.95 * flip + 0.05 * v
         gridVelocity[f.axis] = v
       }
-      // 用投影速度场的中点样本搬运粒子。速度增量仍取自同一位置的新旧网格。
+      // Advect particles using midpoint samples from the projected velocity field. The velocity increment still uses the old and new grids at the same position.
       const mx = x + (0.5 * dt * gridVelocity[0]!) / h
       const my = y + (0.5 * dt * gridVelocity[1]!) / h
       const mz = z + (0.5 * dt * gridVelocity[2]!) / h
