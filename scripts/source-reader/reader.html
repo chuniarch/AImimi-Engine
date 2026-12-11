@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FlipSolver3D.ts · 源码阅读</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          sans-serif;
+        color: #1c2c38;
+        background: #f1f4f2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        width: min(100% - 2rem, 70rem);
+        margin: clamp(2.5rem, 7vh, 6rem) auto;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        gap: 1.5rem;
+      }
+      h1 {
+        font-size: clamp(1.9rem, 5vw, 3rem);
+        letter-spacing: -0.04em;
+        margin: 0.3rem 0 0.5rem;
+      }
+      p {
+        margin: 0;
+      }
+      .path,
+      .revision {
+        font:
+          0.8rem/1.65 ui-monospace,
+          SFMono-Regular,
+          Consolas,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      .path,
+      .hint {
+        color: #4e6566;
+      }
+      .hint {
+        font-size: 0.9rem;
+      }
+      .languages {
+        display: flex;
+        gap: 0.2rem;
+        padding: 0.25rem;
+        border: 1px solid #bccccc;
+        border-radius: 0.75rem;
+        background: #e4ece9;
+      }
+      button {
+        padding: 0.53rem 0.8rem;
+        border: 0;
+        border-radius: 0.5rem;
+        color: #253d3e;
+        font: inherit;
+        cursor: pointer;
+        background: transparent;
+      }
+      button[aria-pressed='true'] {
+        background: #173e43;
+        color: #fff;
+      }
+      :focus-visible {
+        outline: 2px solid #267c7b;
+        outline-offset: 3px;
+      }
+      .panel {
+        margin-top: 1.35rem;
+        border-radius: 0.95rem;
+        overflow: hidden;
+        border: 1px solid #35464a;
+        box-shadow: 0 14px 40px #21323d17;
+      }
+      .toolbar {
+        padding: 0.72rem 0.9rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.4rem 1rem;
+        background: #202e36;
+        color: #b7ced0;
+      }
+      .toolbar a {
+        color: #bde9da;
+        font:
+          0.82rem/1.5 ui-monospace,
+          SFMono-Regular,
+          monospace;
+      }
+      .code-pane {
+        background: #14222b;
+        color: #e7ecec;
+        overflow: auto;
+        height: min(62vh, 41rem);
+        padding: 0.7rem 0 1rem;
+      }
+      .code-pane pre {
+        margin: 0;
+        white-space: normal;
+      }
+      #code {
+        display: block;
+        font:
+          0.86rem/1.65 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Consolas,
+          monospace;
+      }
+      .line {
+        display: grid;
+        grid-template-columns: 3.5rem minmax(0, 1fr);
+        min-height: 1.42rem;
+      }
+      .line[data-selected='true'] {
+        background: #253d49;
+        box-shadow: inset 3px 0 #75c8ac;
+      }
+      .number {
+        align-self: start;
+        color: #9aaeb7;
+        text-decoration: none;
+        text-align: right;
+        padding-right: 0.85rem;
+        user-select: none;
+      }
+      .text {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        padding-right: 1rem;
+      }
+      .comment .text {
+        color: #a7dfc6;
+      }
+      @media (max-width: 650px) {
+        header {
+          align-items: start;
+          flex-direction: column;
+          gap: 0.95rem;
+        }
+        .line {
+          grid-template-columns: 2.3rem minmax(0, 1fr);
+        }
+        #code {
+          font-size: 0.76rem;
+        }
+        .code-pane {
+          height: 59vh;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <p class="path" id="path"></p>
+          <h1>FlipSolver3D.ts</h1>
+          <p class="hint">切换注释语言，留在同一个函数。</p>
+        </div>
+        <div class="languages" role="group" aria-label="注释语言">
+          <button type="button" data-language="zh" aria-pressed="true">中文</button>
+          <button type="button" data-language="en" aria-pressed="false">English</button>
+        </div>
+      </header>
+      <section class="panel" aria-label="源码">
+        <div class="toolbar">
+          <span class="revision" id="revision"></span>
+          <a id="step-link" href="#L30">跳到 step()</a>
+        </div>
+        <div id="code-pane" class="code-pane" tabindex="0" aria-label="带行号的源码">
+          <pre><code id="code"></code></pre>
+        </div>
+      </section>
+    </main>
+    <script id="source-data" type="application/json">
+      <!--SOURCE-DATA-->
+    </script>
+    <script>
+      const snapshot = JSON.parse(document.querySelector('#source-data').textContent)
+      const pane = document.querySelector('#code-pane')
+      const code = document.querySelector('#code')
+      const buttons = [...document.querySelectorAll('[data-language]')]
+      const stepLink = document.querySelector('#step-link')
+      const original = snapshot.chinese.split(/\r?\n/)
+      const translated = snapshot.english.split(/\r?\n/)
+      let language = 'zh'
+      let selectedRow
+
+      document.querySelector('#path').textContent = snapshot.path
+      const revision = document.querySelector('#revision')
+      revision.textContent = `源码提交 ${snapshot.revision.slice(0, 8)}`
+      revision.title = snapshot.revision
+
+      const rows = original.map((value, index) => {
+        const row = document.createElement('span')
+        const number = document.createElement('a')
+        const source = document.createElement('span')
+        row.className = value === translated[index] ? 'line' : 'line comment'
+        row.id = `L${index + 1}`
+        number.className = 'number'
+        number.href = `#${row.id}`
+        number.textContent = String(index + 1)
+        source.className = 'text'
+        source.textContent = value
+        row.append(number, source)
+        return row
+      })
+      code.append(...rows)
+
+      function setLanguage(next) {
+        const viewportTop = pane.getBoundingClientRect().top
+        const firstVisible = rows.find((row) => row.getBoundingClientRect().bottom > viewportTop)
+        const offset = firstVisible?.getBoundingClientRect().top ?? viewportTop
+        const content = next === 'en' ? translated : original
+        rows.forEach((row, index) => {
+          if (original[index] !== translated[index])
+            row.lastElementChild.textContent = content[index]
+        })
+        if (firstVisible) pane.scrollTop += firstVisible.getBoundingClientRect().top - offset
+        language = next
+        code.lang = language === 'en' ? 'en' : 'zh-CN'
+        buttons.forEach((button) =>
+          button.setAttribute('aria-pressed', String(button.dataset.language === next))
+        )
+      }
+
+      function jumpTo(row) {
+        if (selectedRow) delete selectedRow.dataset.selected
+        selectedRow = row
+        row.dataset.selected = 'true'
+        const offset = row.getBoundingClientRect().top - pane.getBoundingClientRect().top
+        pane.scrollTop += offset - row.offsetHeight * 3
+      }
+
+      function updateUrl(hash = location.hash) {
+        const url = new URL(location.href)
+        url.searchParams.set('lang', language)
+        url.hash = hash
+        history.replaceState(null, '', url)
+      }
+
+      function onLineLink(event, link) {
+        const row = document.getElementById(link.hash.slice(1))
+        if (row) {
+          event.preventDefault()
+          updateUrl(link.hash)
+          jumpTo(row)
+        }
+      }
+
+      const stepIndex = original.findIndex((line) => /^\s*step\(\)\s*\{/.test(line))
+      const stepCommentRow = rows[Math.max(stepIndex - 1, 0)]
+      stepLink.hash = stepCommentRow.id
+      stepLink.addEventListener('click', (event) => onLineLink(event, stepLink))
+      code.addEventListener('click', (event) => {
+        if (event.target.matches('a.number')) onLineLink(event, event.target)
+      })
+      buttons.forEach((button) =>
+        button.addEventListener('click', () => {
+          setLanguage(button.dataset.language)
+          updateUrl()
+        })
+      )
+
+      setLanguage(new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'zh')
+      requestAnimationFrame(() =>
+        jumpTo(document.getElementById(location.hash.slice(1)) ?? stepCommentRow)
+      )
+    </script>
+  </body>
+</html>
